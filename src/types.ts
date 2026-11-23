@@ -95,7 +95,7 @@ export const DEFAULT_CONFIG: GuardConfig = {
   artifactBase: "~/.openclaw/plugins/code-guard-compaction/agents",
   retentionDays: 30,
   pressureDays: 7,
-  maxRootMb: 1024,
+  maxRootMb: 100,
   maxInlineLines: 40,
   maxSummaryChars: 7500,
   activeMessages: 6,

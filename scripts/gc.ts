@@ -1,5 +1,5 @@
 // Artifact retention sweep. Dry-run unless --apply.
-//   node scripts/gc.ts [--base DIR] [--agent NAME ...] [--root DIR] [--max-age-days 30] [--max-mb 1024] [--pressure-days 7] [--grace-hours 24] [--apply]
+//   node scripts/gc.ts [--base DIR] [--agent NAME ...] [--root DIR] [--max-age-days 30] [--max-mb 100] [--pressure-days 7] [--grace-hours 24] [--apply]
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { resolveRoot } from "../src/artifacts.ts";
@@ -28,7 +28,7 @@ else {
 const mb = (b: number) => `${(b / 1048576).toFixed(2)} MiB`;
 let any = false;
 for (const root of roots) {
-  const r = await sweepRoot(root, { maxAgeDays: num("--max-age-days", 30), maxBytes: num("--max-mb", 1024) * 1048576, pressureAgeDays: num("--pressure-days", 7), graceHours: num("--grace-hours", 24), apply: flag("--apply") });
+  const r = await sweepRoot(root, { maxAgeDays: num("--max-age-days", 30), maxBytes: num("--max-mb", 100) * 1048576, pressureAgeDays: num("--pressure-days", 7), graceHours: num("--grace-hours", 24), apply: flag("--apply") });
   any ||= r.scanned > 0;
   console.log(`${r.applied ? "APPLIED" : "dry-run"} ${r.root}: ${r.scanned} files ${mb(r.bytes)}; remove ${r.removed.length} (${mb(r.removedBytes)}), keep ${mb(r.keptBytes)}, empty buckets removed ${r.emptyBucketsRemoved}`);
 }

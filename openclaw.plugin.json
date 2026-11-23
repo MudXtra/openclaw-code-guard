@@ -63,7 +63,7 @@
         "type": "integer",
         "minimum": 0,
         "maximum": 1048576,
-        "default": 1024,
+        "default": 100,
         "description": "Per-root size cap in MiB for the pressure rule (0 = off)."
       },
       "maxInlineLines": {
