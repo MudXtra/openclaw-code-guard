@@ -296,7 +296,7 @@ describe("provider: config knobs", () => {
     const da = await a.provider.core.run(paramsOf(it));
     assert.equal(da.rehydration.inlined.length, 0);
     assert.ok(da.rehydration.pointers >= 2);
-    const b = mk(root, "obedient", { cfg: { maxInlineLines: 400 } });
+    const b = mk(root, "obedient", { cfg: { maxInlineLines: 400, maxSummaryChars: 0 } });
     const db = await b.provider.core.run(paramsOf(it));
     assert.equal(db.rehydration.pointers, 0);
     assert.ok(db.rehydration.inlined.some((x) => x.lines >= 200));

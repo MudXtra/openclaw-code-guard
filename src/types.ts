@@ -57,6 +57,12 @@ export interface GuardConfig {
   enabled: boolean;
   artifactRoot: string;
   maxInlineLines: number;
+  /**
+   * Soft cap on the final summary length. The host truncates the tail of provider output beyond 16,000 chars
+   * (and may give the body as little as half of that), which could cut an inlined fence in half; when the
+   * rehydrated text exceeds this, the largest inlined blocks are demoted to pointers. 0 disables the cap.
+   */
+  maxSummaryChars: number;
   /** Optional fixed bucket name; otherwise derived (see bucket.ts). */
   sessionBucket?: string;
   /** Messages at the tail considered "recent" for activeness. */
@@ -74,6 +80,7 @@ export const DEFAULT_CONFIG: GuardConfig = {
   enabled: true,
   artifactRoot: "~/.openclaw/code-guard/artifacts",
   maxInlineLines: 40,
+  maxSummaryChars: 7500,
   activeMessages: 6,
   maxActiveBlocks: 12,
   maxSummaryTokens: 4096,

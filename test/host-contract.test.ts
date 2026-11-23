@@ -1,23 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CONFIG_SCHEMA } from "../src/config.ts";
 import entry from "../src/index.ts";
 import { REPO } from "./support/corpus.ts";
-
-const OC = "/home/versile/.npm-global/lib/node_modules/openclaw";
-
-function distSource(needle: string): string | undefined {
-  const dist = path.join(OC, "dist");
-  if (!existsSync(dist)) return undefined;
-  for (const f of readdirSync(dist)) {
-    if (!f.endsWith(".mjs")) continue;
-    const t = readFileSync(path.join(dist, f), "utf8");
-    if (t.includes(needle)) return t;
-  }
-  return undefined;
-}
+import { OC, distSource } from "./support/hostContract.ts";
 
 describe("host contract (installed openclaw dist)", () => {
   it("host calls provider.summarize with {messages, signal, customInstructions, summarizationInstructions, previousSummary}; empty => fallback; abort re-thrown", (t) => {
