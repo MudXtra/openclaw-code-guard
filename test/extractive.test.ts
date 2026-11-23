@@ -75,6 +75,16 @@ describe("extractive mode (no model call)", () => {
   });
 });
 
+describe("extractive: original goal", () => {
+  it("pins the first user request even when many later ones exist", async () => {
+    const root = tmpRoot();
+    const core = new CodeGuardCore({ complete: async () => { throw new Error("no"); }, logger: silentLogger, config: resolveConfig({ artifactRoot: root, mode: "extractive" }) });
+    const messages = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: i === 0 ? "ORIGINAL GOAL: migrate the billing parser" : `message ${i} about something`, })) as any;
+    const res = await core.run({ messages });
+    assert.match(res.text, /ORIGINAL GOAL: migrate the billing parser/);
+  });
+});
+
 describe("textrank-lite", () => {
   it("splits and ranks deterministically", () => {
     const s = splitSentences("Parser fails on tabs. Parser fix handles tabs in lexer.\n\nUnrelated lunch note.");

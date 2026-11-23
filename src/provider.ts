@@ -1,6 +1,7 @@
 import { computeActive } from "./active.ts";
 import { extractAll, type ExtractionResult } from "./extract.ts";
 import { rehydrate, type RehydrationResult } from "./rehydrate.ts";
+import { sweepRoot } from "./gc.ts";
 import { summarizeExtractively } from "./extractive.ts";
 import { placeholderRegex } from "./placeholder.ts";
 import { buildPrompt, type PromptBuild } from "./summarize.ts";
@@ -32,10 +33,34 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) signal.throwIfAborted();
 }
 
+const lastSweep = new Map<string, number>();
+const SWEEP_EVERY_MS = 3_600_000;
+
 export class CodeGuardCore {
   private readonly deps: ProviderDeps;
   constructor(deps: ProviderDeps) {
     this.deps = deps;
+  }
+
+  /** Retention on each compaction, at most hourly per root. Never awaited, never throws, never blocks compaction. */
+  private sweepInBackground(root: string): void {
+    const { config, logger } = this.deps;
+    if (config.retentionDays === 0 && config.maxRootMb === 0) return;
+    const now = Date.now();
+    if (now - (lastSweep.get(root) ?? 0) < SWEEP_EVERY_MS) return;
+    lastSweep.set(root, now);
+    void sweepRoot(root, {
+      maxAgeDays: config.retentionDays,
+      maxBytes: config.maxRootMb * 1_048_576,
+      pressureAgeDays: config.pressureDays,
+      graceHours: 24,
+      apply: true,
+    }).then(
+      (r) => {
+        if (r.removed.length) logger.info(`code-guard: retention removed ${r.removed.length} artifact(s), ${r.removedBytes} bytes under ${root}`);
+      },
+      (e) => logger.warn(`code-guard: retention sweep failed: ${String((e as Error)?.message ?? e)}`),
+    );
   }
 
   async run(params: SummarizeParams): Promise<DetailedResult> {
@@ -52,6 +77,7 @@ export class CodeGuardCore {
       throw err;
     }
     throwIfAborted(signal);
+    this.sweepInBackground(extraction.root);
     const active = computeActive(extraction, config);
 
     const attempts: Attempt[] = [];

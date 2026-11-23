@@ -45,6 +45,27 @@
         "default": "~/.openclaw/plugins/code-guard-compaction/agents",
         "description": "Parent directory of the per-agent artifact roots (~ expanded)."
       },
+      "retentionDays": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3650,
+        "default": 30,
+        "description": "Delete artifacts unused for this many days on each compaction (0 = never delete by age)."
+      },
+      "pressureDays": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3650,
+        "default": 7,
+        "description": "When the root exceeds maxRootMb, also delete artifacts unused for this many days, oldest first, until under the cap."
+      },
+      "maxRootMb": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1048576,
+        "default": 1024,
+        "description": "Per-root size cap in MiB for the pressure rule (0 = off)."
+      },
       "maxInlineLines": {
         "type": "integer",
         "minimum": 0,

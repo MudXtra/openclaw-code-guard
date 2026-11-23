@@ -62,6 +62,11 @@ export interface GuardConfig {
   /** Per-agent providers `code-guard-<agent>`, each with root `<artifactBase>/<agent>`. */
   agents: string[];
   artifactBase: string;
+  /** Automatic retention on each compaction. Unused for this many days -> delete. 0 = off. */
+  retentionDays: number;
+  /** If the root is over maxRootMb, artifacts unused for this many days are also deleted (oldest first) until under it. */
+  pressureDays: number;
+  maxRootMb: number;
   maxInlineLines: number;
   /**
    * Soft cap on the final summary length. The host truncates the tail of provider output beyond 16,000 chars
@@ -88,6 +93,9 @@ export const DEFAULT_CONFIG: GuardConfig = {
   artifactRoot: "~/.openclaw/plugins/code-guard-compaction/agents/_shared",
   agents: [],
   artifactBase: "~/.openclaw/plugins/code-guard-compaction/agents",
+  retentionDays: 30,
+  pressureDays: 7,
+  maxRootMb: 1024,
   maxInlineLines: 40,
   maxSummaryChars: 7500,
   activeMessages: 6,

@@ -335,3 +335,21 @@ describe("provider: config knobs", () => {
     }
   });
 });
+
+describe("automatic retention", () => {
+  it("a compaction prunes stale artifacts in its own root without blocking or failing", async () => {
+    const { mkdirSync, writeFileSync, utimesSync, existsSync } = await import("node:fs");
+    const path = await import("node:path");
+    const root = tmpRoot();
+    const dir = path.join(root, "old-bucket");
+    mkdirSync(dir, { recursive: true });
+    const stale = path.join(dir, `${"c".repeat(64)}.ts`);
+    writeFileSync(stale, "x");
+    const t = new Date(Date.now() - 60 * 86_400_000);
+    utimesSync(stale, t, t);
+    const { provider } = mk(root, "obedient", { cfg: { retentionDays: 30 } });
+    await provider.summarize({ messages: [{ role: "user", content: "hi ```ts\nconst a = 1;\n```\n" }] });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(!existsSync(stale));
+  });
+});

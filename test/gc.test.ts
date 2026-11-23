@@ -42,6 +42,19 @@ describe("gc sweep", () => {
     assert.ok(!existsSync(f1) && !existsSync(f2) && existsSync(f3));
     assert.equal(r.removed.length, 2);
   });
+  it("pressure rule: over the cap, only artifacts unused >= pressureAgeDays are evicted", async () => {
+    const root = tmpRoot();
+    const f10 = put(root, "s", `${H("7")}.ts`, 100, 10, now);
+    const f8 = put(root, "s", `${H("8")}.ts`, 100, 8, now);
+    const f3 = put(root, "s", `${H("a")}.ts`, 100, 3, now);
+    const r = await sweepRoot(root, { maxAgeDays: 30, maxBytes: 150, pressureAgeDays: 7, graceHours: 24, apply: true, now });
+    assert.ok(!existsSync(f10) && !existsSync(f8) && existsSync(f3), "3-day-old kept even though still over cap");
+    assert.equal(r.removed.length, 2);
+    const under = tmpRoot();
+    const keep = put(under, "s", `${H("b")}.ts`, 100, 10, now);
+    await sweepRoot(under, { maxAgeDays: 30, maxBytes: 1000, pressureAgeDays: 7, graceHours: 24, apply: true, now });
+    assert.ok(existsSync(keep), "under the cap, a 10-day-old artifact is kept");
+  });
   it("ignores non-artifact names, symlinks and symlinked buckets; removes stale tmp only", async () => {
     const root = tmpRoot();
     const other = tmpRoot();

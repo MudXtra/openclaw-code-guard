@@ -9,6 +9,8 @@ export interface GcOptions {
   maxAgeDays: number;
   /** Per-root size cap in bytes; oldest (by mtime) go first. 0 = off. */
   maxBytes: number;
+  /** When over maxBytes, only artifacts unused for at least this many days may be evicted (0 = just the grace window). */
+  pressureAgeDays?: number;
   /** Never delete anything newer than this many hours, whatever the caps say. */
   graceHours: number;
   apply: boolean;
@@ -74,7 +76,7 @@ export async function sweepRoot(root: string, opt: GcOptions): Promise<GcReport>
   if (opt.maxBytes > 0 && total > opt.maxBytes) {
     for (const f of [...live].sort((a, b) => a.mtimeMs - b.mtimeMs || a.file.localeCompare(b.file))) {
       if (total <= opt.maxBytes) break;
-      if (!old(f)) continue;
+      if (!old(f) || now - f.mtimeMs < (opt.pressureAgeDays ?? 0) * 86_400_000) continue;
       doomed.set(f.file, { ...f, reason: "size" });
       total -= f.bytes;
     }

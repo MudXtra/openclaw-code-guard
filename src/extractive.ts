@@ -171,7 +171,10 @@ export function summarizeExtractively(
     const out: string[] = [];
     if (ex.previousSummary?.trim()) out.push(`## Earlier summary\n${truncatePreserving(ex.previousSummary.trim(), Math.floor(budget * 0.3 * f))}`);
     if (params.customInstructions?.trim()) out.push(`## Instructions carried\n${truncatePreserving(params.customInstructions.trim(), Math.floor(600 * f))}`);
-    const req = keepLast(reqAll, Math.max(2, Math.floor(8 * f)), (k) => ({ i: -1, t: `(${k} earlier requests omitted)` })).map((r) =>
+    // The first request states the original goal; pin it, then keep the most recent ones.
+    const pinned = reqAll.length > Math.max(2, Math.floor(8 * f)) ? reqAll.slice(0, 1) : [];
+    const rest = pinned.length ? reqAll.slice(1) : reqAll;
+    const req = [...pinned, ...keepLast(rest, Math.max(2, Math.floor(8 * f)), (k) => ({ i: -1, t: `(${k} middle requests omitted)` }))].map((r) =>
       r.i < 0 ? `- ${r.t}` : `- [${r.i}] ${truncatePreserving(r.t, r.i === lastUser ? Math.floor(1500 * f) : Math.floor(400 * f))}`,
     );
     out.push(`## User requests (oldest to latest)\n${req.join("\n")}`);
