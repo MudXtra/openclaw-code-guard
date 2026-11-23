@@ -1,0 +1,5 @@
+node_modules/
+dist/
+corpus/real/
+corpus/raw/
+*.log
