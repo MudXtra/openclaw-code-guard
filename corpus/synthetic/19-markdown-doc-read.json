@@ -1,0 +1,44 @@
+{
+ "id": "19-markdown-doc-read",
+ "description": "reading a README that contains many fenced examples",
+ "messages": [
+  {
+   "role": "user",
+   "content": "summarize README.md"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/README.md"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "# Tool\n\nInstall:\n\n```bash\nnpm i -g tool\n```\n\nConfig:\n\n```yaml\nname: demo\nretries: 3\n```\n\nDocs show fences like this:\n\n````md\n```js\nexample()\n```\n````\n\nLicense MIT."
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "Explain the Config part, keep it short"
+  }
+ ],
+ "source": "synthetic"
+}

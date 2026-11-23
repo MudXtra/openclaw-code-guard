@@ -1,0 +1,24 @@
+{
+ "id": "11-fence-in-list",
+ "description": "fences inside bullet/ordered list items, on the marker line, nested lists",
+ "messages": [
+  {
+   "role": "user",
+   "content": "explain the steps"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "1. Install:\n   ```sh\n   npm install\n   ```\n2. Configure:\n   - create the file\n     ```json\n     {\"a\": 1}\n     ```\n   - then run\n- ```sh\n  npm test\n  ```\n* * ```py\n    print('nested marker')\n    ```\ntail text"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "great"
+  }
+ ],
+ "source": "synthetic"
+}

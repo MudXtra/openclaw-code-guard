@@ -1,0 +1,75 @@
+{
+ "id": "01-basic-read-edit",
+ "description": "read then edit with toolCall paths; code in toolResult fences; user follow-up",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Please make add() reject NaN in /repo/src/math.ts"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Reading the file."
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/src/math.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Editing now."
+    },
+    {
+     "type": "toolCall",
+     "id": "c2",
+     "name": "edit",
+     "arguments": {
+      "path": "/repo/src/math.ts",
+      "oldText": "return a + b;",
+      "newText": "if (Number.isNaN(a)) throw new Error('nan');\n  return a + b;"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c2",
+   "toolName": "edit",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "Edited /repo/src/math.ts"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "Also add a test in /repo/test/math.test.ts"
+  }
+ ],
+ "source": "synthetic"
+}

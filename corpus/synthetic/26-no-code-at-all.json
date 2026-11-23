@@ -1,0 +1,24 @@
+{
+ "id": "26-no-code-at-all",
+ "description": "control: transcript with no fences",
+ "messages": [
+  {
+   "role": "user",
+   "content": "what's the weather like in the codebase?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Sunny. No code here."
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "great, thanks"
+  }
+ ],
+ "source": "synthetic"
+}

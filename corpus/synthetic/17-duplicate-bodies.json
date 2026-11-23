@@ -1,0 +1,73 @@
+{
+ "id": "17-duplicate-bodies",
+ "description": "same code read twice (different paths) and pasted by the user",
+ "messages": [
+  {
+   "role": "user",
+   "content": "read both copies"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/a/dup.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c2",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/b/dup.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c2",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n```"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "I pasted the same thing:\n```ts\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n```"
+  }
+ ],
+ "source": "synthetic"
+}

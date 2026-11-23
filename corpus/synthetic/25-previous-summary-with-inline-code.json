@@ -1,0 +1,45 @@
+{
+ "id": "25-previous-summary-with-inline-code",
+ "description": "previousSummary carries a verbatim fence (small active block from a prior round) and prose",
+ "messages": [
+  {
+   "role": "user",
+   "content": "continue with the validator in /repo/src/validate.ts"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/src/validate.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport const validate = (s: string) => s.length > 0;\n```"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "add a max length of 10"
+  }
+ ],
+ "previousSummary": "## Summary\nWe are building a validator.\n\n```ts src=/repo/src/validate.ts\nexport const validate = (s: string) => s.length > 0;\n```\n\nPending: add max length. Not a placeholder: [[CODE:fe00fe00 lang=ts lines=1 src=-]]\n",
+ "source": "synthetic"
+}

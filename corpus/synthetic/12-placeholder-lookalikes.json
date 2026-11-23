@@ -1,0 +1,24 @@
+{
+ "id": "12-placeholder-lookalikes",
+ "description": "user prose contains placeholder look-alikes; real code present too",
+ "messages": [
+  {
+   "role": "user",
+   "content": "I saw [[CODE:deadbeef lang=js lines=3 src=/x.js]] in an old summary, and also [[CODE:oops and [[CODE:abcdef12 lang=ts]] and [[CODE:12345678 lang=ts lines=2 src=-]]"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Understood; that text is not special.\n```ts\nconst real = true;\n```"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "What about [[CODE:cafebabe lang=md lines=1 src=-]] now?"
+  }
+ ],
+ "source": "synthetic"
+}

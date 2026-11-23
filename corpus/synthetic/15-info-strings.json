@@ -1,0 +1,56 @@
+{
+ "id": "15-info-strings",
+ "description": "attribute-laden info strings, pandoc style, src= in info, unknown languages",
+ "messages": [
+  {
+   "role": "user",
+   "content": "various info strings"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "~~~python title=\"demo.py\" {.numberLines}\nprint('hi')\n~~~"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```{.rust .numberLines}\nfn main() {}\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts src=/repo/src/from-info.ts\nexport const fromInfo = 1;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```weirdlang-v2+beta\nsome code\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```   js   \nspaced();\n```"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

@@ -1,0 +1,33 @@
+{
+ "id": "02-nested-four-backtick",
+ "description": "4-backtick markdown fence wrapping a 3-backtick fence",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Show me how to document the CLI"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Here is the README snippet:\n\n````md\n# Usage\n\n```bash\ntool --flag value\ntool run\n```\n\nDone.\n````"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "Looks good, keep that. Now the second variant:"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "`````markdown\nOuter\n````js\nconsole.log(1)\n````\nafter\n`````"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

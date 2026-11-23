@@ -1,0 +1,16 @@
+{
+ "id": "27-assistant-only-short",
+ "description": "single assistant message with a fence",
+ "messages": [
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Done:\n```sh\ngit status\n```"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

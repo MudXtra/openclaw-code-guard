@@ -1,0 +1,20 @@
+{
+  "id": "code-guard",
+  "name": "Code Guard",
+  "description": "Compaction provider that moves fenced code blocks into content-addressed artifacts so summaries cannot corrupt code.",
+  "categories": ["context"],
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": { "type": "boolean", "default": true },
+      "artifactRoot": { "type": "string", "default": "~/.openclaw/code-guard/artifacts", "description": "Directory for content-addressed code artifacts (~ expanded)." },
+      "maxInlineLines": { "type": "integer", "minimum": 0, "maximum": 400, "default": 40 },
+      "sessionBucket": { "type": "string", "description": "Optional fixed artifact sub-directory; derived automatically when omitted." },
+      "activeMessages": { "type": "integer", "minimum": 1, "maximum": 100, "default": 6 },
+      "maxActiveBlocks": { "type": "integer", "minimum": 0, "maximum": 100, "default": 12 },
+      "maxSummaryTokens": { "type": "integer", "minimum": 256, "maximum": 32768, "default": 4096 }
+    }
+  }
+}

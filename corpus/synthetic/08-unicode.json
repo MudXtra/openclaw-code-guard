@@ -1,0 +1,53 @@
+{
+ "id": "08-unicode",
+ "description": "CJK, emoji, astral chars, combining marks, RTL, zero-width in code",
+ "messages": [
+  {
+   "role": "user",
+   "content": "fix the greeting in /repo/src/i18n.ts"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/src/i18n.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport const 问候 = '你好，世界 🌍';\nexport const naïve = 'café';\nexport const rtl = 'שלום עולם';\nconst zw = 'a​b';\nconst astral = '𝒳𝒴𝒵'; // U+1D4B3..\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "The string uses an astral-plane math script."
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "keep the emoji!"
+  }
+ ],
+ "source": "synthetic"
+}

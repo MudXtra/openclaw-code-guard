@@ -1,0 +1,57 @@
+{
+ "id": "05-unterminated",
+ "description": "assistant output truncated inside a fence; unterminated fence in a toolResult",
+ "messages": [
+  {
+   "role": "user",
+   "content": "print the whole file"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Here it is:\n```ts\nexport const a = 1;\nexport const b = 2;\n// output truncated mid-block"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "continue"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "exec",
+     "arguments": {
+      "command": "cat big.log"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "exec",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "log start\n~~~log\nline1\nline2\n"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "ok what happened?"
+  }
+ ],
+ "source": "synthetic"
+}

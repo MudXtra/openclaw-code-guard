@@ -1,0 +1,20 @@
+{
+ "id": "23-lone-cr",
+ "description": "old-Mac CR-only line endings",
+ "messages": [
+  {
+   "role": "user",
+   "content": "cr file:\r```js\rlet cr = 1;\rlet cr2 = 2;\r```\rdone"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "noted"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

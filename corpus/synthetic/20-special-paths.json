@@ -1,0 +1,69 @@
+{
+ "id": "20-special-paths",
+ "description": "src paths with spaces, brackets, percent signs and unicode",
+ "messages": [
+  {
+   "role": "user",
+   "content": "edit '/repo/my dir/[id]/page 100%.ts' and /repo/日本語/ファイル.ts"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/my dir/[id]/page 100%.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport default function Page() { return null; }\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c2",
+     "name": "read",
+     "arguments": {
+      "file_path": "/repo/日本語/ファイル.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c2",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport const 値 = 1;\n```"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

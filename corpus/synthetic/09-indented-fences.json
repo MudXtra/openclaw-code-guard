@@ -1,0 +1,24 @@
+{
+ "id": "09-indented-fences",
+ "description": "fences indented 1-3 spaces (valid), 4 spaces (indented code, not a fence), tabs",
+ "messages": [
+  {
+   "role": "user",
+   "content": "review the snippets"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Step 1:\n   ```js\n   let one = 1;\n   ```\nStep 2:\n  ```js\n  let two = 2;\n   ```\nNot a fence (4 spaces):\n\n    ```js\n    let notFence = 0;\n    ```\n\nTab-indented:\n\t```js\n\tlet tab = 1;\n\t```\nend"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "thanks"
+  }
+ ],
+ "source": "synthetic"
+}

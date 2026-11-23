@@ -1,0 +1,44 @@
+{
+ "id": "16-fence-collisions",
+ "description": "bodies containing long backtick/tilde runs (rehydrated fence must be longer)",
+ "messages": [
+  {
+   "role": "user",
+   "content": "show the markdown generator"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "c1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/gen.md"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "c1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```````md\nUse `````` six ticks``````\n~~~~~~ tildes ~~~~~~\n```inner```\n````js\nx()\n````\n```````"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "fix gen.md line 1"
+  }
+ ],
+ "source": "synthetic"
+}

@@ -1,0 +1,129 @@
+{
+ "id": "06-toolresult-code-many",
+ "description": "several reads; code only in toolResults; later edit of the same path",
+ "messages": [
+  {
+   "role": "user",
+   "content": "refactor loadConfig in /repo/src/config.ts"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "r1",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/src/config.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "r1",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "File contents:\n```ts\nimport { readFileSync } from 'node:fs';\n\nexport interface Config { name: string; retries: number }\n\nexport function loadConfig(path: string): Config {\n  const raw = JSON.parse(readFileSync(path, 'utf8'));\n  if (typeof raw.name !== 'string') throw new Error('name required');\n  return { name: raw.name, retries: Number(raw.retries ?? 3) };\n}\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "r2",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/src/util.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "r2",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nexport const noop = () => {};\n\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": ""
+    },
+    {
+     "type": "toolCall",
+     "id": "r3",
+     "name": "read",
+     "arguments": {
+      "path": "/repo/test/config.test.ts"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "r3",
+   "toolName": "read",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "```ts\nimport test from 'node:test';\ntest('x', () => {});\n\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Plan: validate retries."
+    },
+    {
+     "type": "toolCall",
+     "id": "e1",
+     "name": "edit",
+     "arguments": {
+      "path": "/repo/src/config.ts",
+      "oldText": "Number(raw.retries ?? 3)",
+      "newText": "clampRetries(raw.retries)"
+     }
+    }
+   ]
+  },
+  {
+   "role": "toolResult",
+   "toolCallId": "e1",
+   "toolName": "edit",
+   "isError": false,
+   "content": [
+    {
+     "type": "text",
+     "text": "ok"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

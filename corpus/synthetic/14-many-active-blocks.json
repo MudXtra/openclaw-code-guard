@@ -1,0 +1,195 @@
+{
+ "id": "14-many-active-blocks",
+ "description": "20 small blocks in the last messages (exceeds maxActiveBlocks)",
+ "messages": [
+  {
+   "role": "user",
+   "content": "dump the 20 helpers"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 0:\n```ts\nexport const helper0 = (x: number) => x + 0;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 1:\n```ts\nexport const helper1 = (x: number) => x + 1;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 2:\n```ts\nexport const helper2 = (x: number) => x + 2;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 3:\n```ts\nexport const helper3 = (x: number) => x + 3;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 4:\n```ts\nexport const helper4 = (x: number) => x + 4;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 5:\n```ts\nexport const helper5 = (x: number) => x + 5;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 6:\n```ts\nexport const helper6 = (x: number) => x + 6;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 7:\n```ts\nexport const helper7 = (x: number) => x + 7;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 8:\n```ts\nexport const helper8 = (x: number) => x + 8;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 9:\n```ts\nexport const helper9 = (x: number) => x + 9;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 10:\n```ts\nexport const helper10 = (x: number) => x + 10;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 11:\n```ts\nexport const helper11 = (x: number) => x + 11;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 12:\n```ts\nexport const helper12 = (x: number) => x + 12;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 13:\n```ts\nexport const helper13 = (x: number) => x + 13;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 14:\n```ts\nexport const helper14 = (x: number) => x + 14;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 15:\n```ts\nexport const helper15 = (x: number) => x + 15;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 16:\n```ts\nexport const helper16 = (x: number) => x + 16;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 17:\n```ts\nexport const helper17 = (x: number) => x + 17;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 18:\n```ts\nexport const helper18 = (x: number) => x + 18;\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "helper 19:\n```ts\nexport const helper19 = (x: number) => x + 19;\n```"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "which helper adds 7?"
+  }
+ ],
+ "source": "synthetic"
+}

@@ -1,0 +1,47 @@
+{
+ "id": "03-tilde-fences",
+ "description": "tilde fences, tilde wrapping backticks, backticks wrapping tildes, unequal closers",
+ "messages": [
+  {
+   "role": "user",
+   "content": "compare fence styles"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "~~~py\nprint('tilde')\nx = '```'\n~~~"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```sh\necho '~~~'\nls -la\n```"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "~~~~text\nlong tilde\n~~~\nstill inside (shorter closer ignored)\n~~~~"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```\nbacktick closer must match char\n~~~\nstill inside\n```"
+    }
+   ]
+  }
+ ],
+ "source": "synthetic"
+}

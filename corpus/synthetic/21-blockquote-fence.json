@@ -1,0 +1,24 @@
+{
+ "id": "21-blockquote-fence",
+ "description": "fence inside a block quote (documented: not extracted)",
+ "messages": [
+  {
+   "role": "user",
+   "content": "quote this"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "> Here is a quoted snippet:\n> ```js\n> const quoted = 1;\n> ```\n\nand a normal one:\n```js\nconst normal = 2;\n```"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "ok"
+  }
+ ],
+ "source": "synthetic"
+}

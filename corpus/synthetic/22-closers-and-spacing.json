@@ -1,0 +1,24 @@
+{
+ "id": "22-closers-and-spacing",
+ "description": "closers with trailing spaces, longer closers, 3-space-indented closers, info with spaces",
+ "messages": [
+  {
+   "role": "user",
+   "content": "odd closers"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "```js   \nlet a = 1;\n```   \nafter\n````\nlet b = 2;\n``````\nafter2\n```\nlet c = 3;\n   ```\nend"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "fine"
+  }
+ ],
+ "source": "synthetic"
+}

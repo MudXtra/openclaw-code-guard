@@ -1,0 +1,24 @@
+{
+ "id": "07-crlf",
+ "description": "Windows line endings inside text and fences",
+ "messages": [
+  {
+   "role": "user",
+   "content": "here is my file\r\n```csharp\r\npublic class A {\r\n    public int X { get; set; }\r\n}\r\n```\r\nplease review"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "text",
+     "text": "Looks fine.\r\n\r\n```csharp\r\npublic class A {\r\n    public int X { get; init; }\r\n}\r\n```\r\n"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": "apply it to A.cs"
+  }
+ ],
+ "source": "synthetic"
+}
