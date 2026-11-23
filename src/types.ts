@@ -55,7 +55,13 @@ export interface SummarizeParams {
 
 export interface GuardConfig {
   enabled: boolean;
+  /** "model": summarise with the host LLM; "extractive": deterministic, no model call for the prose either. */
+  mode: "model" | "extractive";
+  /** Root used when `agents` is empty (single shared provider `code-guard`). */
   artifactRoot: string;
+  /** Per-agent providers `code-guard-<agent>`, each with root `<artifactBase>/<agent>`. */
+  agents: string[];
+  artifactBase: string;
   maxInlineLines: number;
   /**
    * Soft cap on the final summary length. The host truncates the tail of provider output beyond 16,000 chars
@@ -78,7 +84,10 @@ export interface GuardConfig {
 
 export const DEFAULT_CONFIG: GuardConfig = {
   enabled: true,
-  artifactRoot: "~/.openclaw/code-guard/artifacts",
+  mode: "model",
+  artifactRoot: "~/.openclaw/plugins/code-guard-compaction/agents/_shared",
+  agents: [],
+  artifactBase: "~/.openclaw/plugins/code-guard-compaction/agents",
   maxInlineLines: 40,
   maxSummaryChars: 7500,
   activeMessages: 6,

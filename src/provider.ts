@@ -1,6 +1,8 @@
 import { computeActive } from "./active.ts";
 import { extractAll, type ExtractionResult } from "./extract.ts";
 import { rehydrate, type RehydrationResult } from "./rehydrate.ts";
+import { summarizeExtractively } from "./extractive.ts";
+import { placeholderRegex } from "./placeholder.ts";
 import { buildPrompt, type PromptBuild } from "./summarize.ts";
 import { CodeGuardError, type CompleteFn, type GuardConfig, type Logger, type SummarizeParams } from "./types.ts";
 import { correctionNote, validateOutput, type ValidationOutcome } from "./validate.ts";
@@ -54,6 +56,28 @@ export class CodeGuardCore {
 
     const attempts: Attempt[] = [];
     let correction: string | undefined;
+
+    if (config.mode === "extractive") {
+      // Visible placeholders and the required (active) set, computed exactly as the model path does.
+      const probe = buildPrompt(extraction, params, config, active);
+      const firstString = new Map<string, string>();
+      const re = placeholderRegex();
+      let m: RegExpExecArray | null;
+      const all = [extraction.previousSummary ?? "", ...extraction.messages.map((x) => JSON.stringify(x.content ?? ""))].join("\n");
+      while ((m = re.exec(all))) if (!firstString.has(m[1] as string)) firstString.set(m[1] as string, m[0]);
+      const req = new Set([...probe.required].filter((s) => firstString.has(s)));
+      const sum = summarizeExtractively(extraction, params, config, req, firstString);
+      const validation = validateOutput(sum.text, extraction, req);
+      attempts.push({ prompt: probe, rawOutput: sum.text, validation });
+      if (!validation.ok) {
+        const why = validation.violations.map((v) => v.code).join(",");
+        logger.warn(`code-guard: extractive summary failed validation (${why}); host will fall back`);
+        throw new CodeGuardError(`extractive summary failed validation: ${why}`, "validation");
+      }
+      const rehydration = await rehydrate(validation.text, extraction, req, config);
+      throwIfAborted(signal);
+      return { text: rehydration.text, extraction, active: req, attempts, rehydration };
+    }
     for (let attempt = 0; attempt < 2; attempt++) {
       const prompt = buildPrompt(extraction, params, config, active, correction);
       let raw: string;

@@ -41,7 +41,7 @@ function jsonTrunc(v: unknown, max = 300): string {
 }
 
 /** Truncate to ~max chars (head+tail) without ever cutting through a placeholder; omitted placeholders are listed. */
-export function truncatePreserving(text: string, max: number): string {
+export function truncatePreserving(text: string, max: number, listLost = true): string {
   if (text.length <= max) return text;
   const phs = findPlaceholders(text);
   const inside = (i: number) => phs.find((p) => i > p.index && i < p.index + p.raw.length);
@@ -53,7 +53,7 @@ export function truncatePreserving(text: string, max: number): string {
   if (t) tailStart = t.index;
   if (tailStart <= headEnd) return text;
   const lost = phs.filter((p) => p.index >= headEnd && p.index + p.raw.length <= tailStart).map((p) => p.raw);
-  const marker = `\n[… ${tailStart - headEnd} chars omitted${lost.length ? `; code placeholders in omitted text: ${lost.join(" ")}` : ""} …]\n`;
+  const marker = `\n[… ${tailStart - headEnd} chars omitted${listLost && lost.length ? `; code placeholders in omitted text: ${lost.join(" ")}` : ""} …]\n`;
   return text.slice(0, headEnd) + marker + text.slice(tailStart);
 }
 

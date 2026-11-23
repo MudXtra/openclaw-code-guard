@@ -1,4 +1,6 @@
 import { buildJsonPluginConfigSchema, definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+import path from "node:path";
+import { resolveRoot } from "./artifacts.ts";
 import { CONFIG_SCHEMA, resolveConfig } from "./config.ts";
 import { createProvider } from "./provider.ts";
 import type { CompleteFn } from "./types.ts";
@@ -25,6 +27,18 @@ export default definePluginEntry({
       });
       return { text: res.text };
     };
-    api.registerCompactionProvider(createProvider({ complete, logger: api.logger, config }));
+    if (config.agents.length === 0) {
+      api.registerCompactionProvider(createProvider({ complete, logger: api.logger, config }));
+      return;
+    }
+    // One provider per agent: the host selects by id from that agent's own compaction.provider, and the
+    // summarize() call carries no agent identity, so the id is the only per-agent channel.
+    const base = resolveRoot(config.artifactBase);
+    for (const agent of config.agents) {
+      const root = path.join(base, agent);
+      api.registerCompactionProvider(
+        createProvider({ id: `code-guard-${agent}`, complete, logger: api.logger, config: { ...config, artifactRoot: root } }),
+      );
+    }
   },
 });

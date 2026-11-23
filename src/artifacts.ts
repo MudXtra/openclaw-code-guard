@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile, unlink } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, utimes, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 export function sha256Hex(data: string | Uint8Array): string {
@@ -46,7 +46,11 @@ export async function writeArtifact(file: string, body: string): Promise<boolean
   const want = sha256Hex(bytes);
   try {
     const st = await stat(file);
-    if (st.size === bytes.length && sha256Hex(await readFile(file)) === want) return false;
+    if (st.size === bytes.length && sha256Hex(await readFile(file)) === want) {
+      const now = new Date();
+      await utimes(file, now, now).catch(() => {}); // reuse refreshes mtime so retention reflects use
+      return false;
+    }
   } catch {
     /* missing: write below */
   }

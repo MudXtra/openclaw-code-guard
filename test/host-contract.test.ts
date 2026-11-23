@@ -83,6 +83,20 @@ describe("plugin entry", () => {
     assert.equal(call.model, undefined, "provider is not handed a model; the host default is used");
   });
 
+  it("agents[]: registers one provider per agent with its own artifact root; extractive mode never calls the model", async () => {
+    const providers: any[] = [];
+    const api = mkApi({ agents: ["codebringer", "forge", "bad/agent", ".."], mode: "extractive", artifactBase: "/tmp/code-guard-entry-agents" });
+    api.registerCompactionProvider = (p: unknown) => void providers.push(p);
+    const before = seen.llmCalls.length;
+    entry.register(api);
+    assert.deepEqual(providers.map((p) => p.id), ["code-guard-codebringer", "code-guard-forge"]);
+    await providers[0].summarize({ messages: [{ role: "user", content: "hi ```ts\nconst a = 1;\n```\n" }] });
+    assert.equal(seen.llmCalls.length, before);
+    const { readdirSync } = await import("node:fs");
+    assert.ok(readdirSync("/tmp/code-guard-entry-agents/codebringer").length > 0);
+    assert.ok(!readdirSync("/tmp/code-guard-entry-agents").includes("forge"));
+  });
+
   it("enabled=false: still registers, but summarize throws so the host falls back", async () => {
     entry.register(mkApi({ enabled: false }));
     await assert.rejects(seen.provider.summarize({ messages: [] }), /disabled/);

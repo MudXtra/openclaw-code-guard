@@ -60,11 +60,13 @@ describe("extraction", () => {
   it("is idempotent: the same body written twice yields one file and no rewrite", async () => {
     const r1 = await extractText("```ts\nconst a = 1;\n```", { root, bucket: "idem" });
     const meta = [...r1.registry.values()][0]!;
-    const before = statSync(meta.path).mtimeMs;
+    const before = statSync(meta.path);
     await new Promise((r) => setTimeout(r, 15));
     const r2 = await extractText("x\n```ts\nconst a = 1;\n```\ny", { root, bucket: "idem" });
     assert.equal([...r2.registry.values()][0]!.path, meta.path);
-    assert.equal(statSync(meta.path).mtimeMs, before);
+    const after = statSync(meta.path);
+    assert.equal(after.ino, before.ino, "not rewritten");
+    assert.ok(after.mtimeMs > before.mtimeMs, "reuse refreshes mtime for retention");
     assert.equal(readdirSync(path.dirname(meta.path)).filter((f) => f.endsWith(".tmp")).length, 0);
   });
 

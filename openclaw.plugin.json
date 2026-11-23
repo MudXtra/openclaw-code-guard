@@ -16,10 +16,34 @@
         "type": "boolean",
         "default": true
       },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "model",
+          "extractive"
+        ],
+        "default": "model",
+        "description": "model = host LLM writes the summary; extractive = deterministic, no model call."
+      },
       "artifactRoot": {
         "type": "string",
-        "default": "~/.openclaw/code-guard/artifacts",
-        "description": "Directory for content-addressed code artifacts (~ expanded)."
+        "default": "~/.openclaw/plugins/code-guard-compaction/agents/_shared",
+        "description": "Artifact directory for the single shared provider (used only when agents is empty)."
+      },
+      "agents": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "uniqueItems": true,
+        "default": [],
+        "description": "Agent ids. Registers one provider code-guard-<agent> per id with its own artifact root <artifactBase>/<agent>."
+      },
+      "artifactBase": {
+        "type": "string",
+        "default": "~/.openclaw/plugins/code-guard-compaction/agents",
+        "description": "Parent directory of the per-agent artifact roots (~ expanded)."
       },
       "maxInlineLines": {
         "type": "integer",

@@ -6,7 +6,10 @@ export const CONFIG_SCHEMA = {
   additionalProperties: false,
   properties: {
     enabled: { type: "boolean", default: true },
-    artifactRoot: { type: "string", default: DEFAULT_CONFIG.artifactRoot, description: "Directory for content-addressed code artifacts (~ expanded)." },
+    mode: { type: "string", enum: ["model", "extractive"], default: DEFAULT_CONFIG.mode, description: "model = host LLM writes the summary; extractive = deterministic, no model call." },
+    artifactRoot: { type: "string", default: DEFAULT_CONFIG.artifactRoot, description: "Artifact directory for the single shared provider (used only when agents is empty)." },
+    agents: { type: "array", items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, uniqueItems: true, default: [], description: "Agent ids. Registers one provider code-guard-<agent> per id with its own artifact root <artifactBase>/<agent>." },
+    artifactBase: { type: "string", default: DEFAULT_CONFIG.artifactBase, description: "Parent directory of the per-agent artifact roots (~ expanded)." },
     maxInlineLines: { type: "integer", minimum: 0, maximum: 400, default: DEFAULT_CONFIG.maxInlineLines },
     maxSummaryChars: { type: "integer", minimum: 0, maximum: 16000, default: DEFAULT_CONFIG.maxSummaryChars, description: "Soft cap on the final summary size; largest inlined blocks are demoted to pointers above it (0 = off)." },
     sessionBucket: { type: "string", description: "Optional fixed artifact sub-directory; derived automatically when omitted." },
@@ -20,11 +23,18 @@ function int(v: unknown, d: number, min: number, max: number): number {
   return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.trunc(v))) : d;
 }
 
+export const AGENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
 export function resolveConfig(raw: Record<string, unknown> | undefined): GuardConfig {
   const r = raw ?? {};
   const cfg: GuardConfig = {
     ...DEFAULT_CONFIG,
     enabled: typeof r["enabled"] === "boolean" ? r["enabled"] : DEFAULT_CONFIG.enabled,
+    mode: r["mode"] === "extractive" ? "extractive" : "model",
+    agents: Array.isArray(r["agents"])
+      ? [...new Set((r["agents"] as unknown[]).filter((a): a is string => typeof a === "string" && AGENT_ID.test(a)))]
+      : [],
+    artifactBase: typeof r["artifactBase"] === "string" && r["artifactBase"].trim() ? r["artifactBase"].trim() : DEFAULT_CONFIG.artifactBase,
     artifactRoot: typeof r["artifactRoot"] === "string" && r["artifactRoot"].trim() ? r["artifactRoot"].trim() : DEFAULT_CONFIG.artifactRoot,
     maxInlineLines: int(r["maxInlineLines"], DEFAULT_CONFIG.maxInlineLines, 0, 400),
     maxSummaryChars: int(r["maxSummaryChars"], DEFAULT_CONFIG.maxSummaryChars, 0, 16000),
