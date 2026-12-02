@@ -131,10 +131,8 @@ async function main(): Promise<void> {
         "code-guard": {
           enabled: true,
           config: {
-            agents: [],
-            mode: "model",
+            enabled: true,
             artifactRoot: path.join(stateDir, "artifacts"),
-            llmModel: MODEL,
             maxSummaryTokens: 256,
           },
           ...(llm ? { llm } : {}),
@@ -225,8 +223,8 @@ async function main(): Promise<void> {
   const next = buildConfig({ allowModelOverride: true, allowedModels: [MODEL] });
   const planLlm = buildGatewayReloadPlan(["plugins.entries.code-guard.llm"], { previousConfig: prev, candidateConfig: next });
   check("reload plan for plugins.entries.code-guard.llm: reloadPlugins=true, restartGateway=false", planLlm.reloadPlugins === true && planLlm.restartGateway === false, `reloadPlugins=${planLlm.reloadPlugins} restartGateway=${planLlm.restartGateway} hotReasons=${JSON.stringify(planLlm.hotReasons ?? []).slice(0, 160)}`);
-  const planCfg = buildGatewayReloadPlan(["plugins.entries.code-guard.config.llmModel"], { previousConfig: prev, candidateConfig: next });
-  check("reload plan for plugins.entries.code-guard.config.llmModel: reloadPlugins=true, restartGateway=false", planCfg.reloadPlugins === true && planCfg.restartGateway === false, `reloadPlugins=${planCfg.reloadPlugins} restartGateway=${planCfg.restartGateway}`);
+  const planCfg = buildGatewayReloadPlan(["plugins.entries.code-guard.config.maxSummaryTokens"], { previousConfig: prev, candidateConfig: next });
+  check("reload plan for plugins.entries.code-guard.config.maxSummaryTokens: reloadPlugins=true, restartGateway=false", planCfg.reloadPlugins === true && planCfg.restartGateway === false, `reloadPlugins=${planCfg.reloadPlugins} restartGateway=${planCfg.restartGateway}`);
 
   const failed = results.filter((r) => !r.ok);
   console.log(JSON.stringify({ ok: failed.length === 0, stateDir, checks: results.length, failed: failed.map((f) => f.check) }, null, 2));
