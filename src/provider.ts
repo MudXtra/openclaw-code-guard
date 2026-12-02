@@ -1,7 +1,7 @@
 import { resolveRoot } from "./artifacts.ts";
 import { buildBulkFile, publishBulkFile, serializeBulkFile } from "./bulk.ts";
 import { extractCode, type CodeBlock, type Extraction } from "./extract.ts";
-import { parsePriorHeader, renderHeaderReferenceLines } from "./references.ts";
+import { HEADER_PREFIX, parsePriorHeader, renderHeaderReferenceLines } from "./references.ts";
 import { buildPrompt, GUARD_MODEL, MAX_PROMPT_BYTES } from "./summarize.ts";
 import { validateModelOutput } from "./validate.ts";
 import {
@@ -48,7 +48,10 @@ async function attempt<T>(category: FailureCategory, signal: AbortSignal | undef
   try {
     value = await fn();
   } catch (err) {
-    if (signal?.aborted) throw err;
+    // Amendment 2 D: when the caller signal is aborted, the caller's original abort reason wins
+    // (unclassified, unlogged) even when a content-bearing stage failure races with the abort;
+    // never rethrow the caught stage error here, because it can carry secrets the abort cannot.
+    if (signal?.aborted) signal.throwIfAborted();
     const safe = err instanceof CodeGuardError && err.code === category ? err : codeGuardError(category);
     logger.error(`code-guard: ${category}`);
     throw safe;
@@ -111,7 +114,10 @@ export class CodeGuardCore {
     });
     logger.info(`code-guard: published bulk file with ${extraction.blocks.length} block(s)`);
 
-    const text = [`Code guard file: ${bulkPath}`, ...referenceLines, validated].join("\n");
+    // Amendment 2 A: the empty element renders exactly one blank LF-delimited line between the
+    // header/wrapper run and the validated model text, even with zero wrappers. The parser stops
+    // at that blank line next round, so the separator alone keeps model text out of the run.
+    const text = [`${HEADER_PREFIX}${bulkPath}`, ...referenceLines, "", validated].join("\n");
     const result: DetailedResult = {
       text,
       bulkPath,

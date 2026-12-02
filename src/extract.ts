@@ -87,13 +87,22 @@ function reduceArguments(value: unknown, name: string, trail: (string | number)[
 }
 
 /**
- * Reduce one block. `thinking` blocks are omitted completely (rule 2). A `toolCall` block keeps only
+ * Reasoning block types omitted completely (amendment 2 B): the host transcript spells reasoning
+ * as `thinking` (agent-core streaming assembly) and providers additionally surface `reasoning` /
+ * `redacted_thinking` forms; every complete block of these types is dropped with all its fields,
+ * at top level and nested inside other blocks' content arrays.
+ */
+const REASONING_BLOCK_TYPES: readonly string[] = ["thinking", "reasoning", "redacted_thinking"];
+
+/**
+ * Reduce one block. Reasoning blocks (`thinking`, `reasoning`, `redacted_thinking`) are omitted
+ * completely (rule 2, amendment 2 B). A `toolCall` block keeps only
  * `type`, string `id`, string `name` and the reduced `arguments`, so no extra field can leak a
  * removed value back into the serialized prompt. `text` blocks are fence-extracted; other blocks
  * with nested content are walked recursively.
  */
 function reduceBlock(b: Block, messageIndex: number, blocks: CodeBlock[]): Block | undefined {
-  if (b.type === "thinking") return undefined;
+  if (REASONING_BLOCK_TYPES.includes(b.type)) return undefined;
   if (b.type === "toolCall") {
     const name = typeof b["name"] === "string" ? (b["name"] as string) : "";
     const reduced: ToolCallBlock = {
@@ -115,9 +124,10 @@ function reduceBlock(b: Block, messageIndex: number, blocks: CodeBlock[]): Block
 }
 
 /**
- * Reduce one message content: string content and `text` blocks are fence-extracted; `thinking`
- * blocks are dropped; `toolCall` blocks are reduced to their allowed fields with long arguments
- * extracted; other blocks keep their shape and their nested content is walked recursively.
+ * Reduce one message content: string content and `text` blocks are fence-extracted; reasoning
+ * blocks (`thinking`, `reasoning`, `redacted_thinking`) are dropped at every depth; `toolCall`
+ * blocks are reduced to their allowed fields with long arguments extracted; other blocks keep
+ * their shape and their nested content is walked recursively.
  */
 function reduceContent(content: string | Block[] | undefined, messageIndex: number, blocks: CodeBlock[]): string | Block[] | undefined {
   if (typeof content === "string") return replaceFences(content, messageIndex, blocks);

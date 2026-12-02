@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { BULK_NAME } from "./bulk.ts";
@@ -27,6 +28,9 @@ export interface PriorReference {
 /** True when `ref` is an absolute path inside `root` (never `root` itself, never escaping it). */
 function withinRoot(ref: string, root: string): boolean {
   if (!path.isAbsolute(ref)) return false;
+  // Amendment 2 C: only the exact normalized spelling is ever recognized; `//`, `.` or `..`
+  // lookalikes are ordinary text, not promoted references.
+  if (path.normalize(ref) !== ref) return false;
   const rel = path.relative(root, ref);
   return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
@@ -157,28 +161,46 @@ export function findPriorReferences(previousSummary: string | undefined, root: s
   return parsePriorHeader(previousSummary, root).refs;
 }
 
+/** lstat without following links; ENOENT means missing, any other error is uncertain (unsafe). */
+type LstatOutcome = { ok: true; stat: Stats } | { ok: false; missing: boolean };
+
+async function lstatNoFollow(p: string): Promise<LstatOutcome> {
+  try {
+    return { ok: true, stat: await lstat(p) };
+  } catch (err) {
+    return { ok: false, missing: (err as NodeJS.ErrnoException).code === "ENOENT" };
+  }
+}
+
 /**
  * Resolve without following symlinks; classify available / missing / expired / unsafe.
- * Amendment rule 8: every ancestor under the configured root (root itself, then each bucket) must
- * lstat as a real directory before a reference can count as available; a symlinked ancestor is
- * unsafe. These pathname checks do not prove resistance to a concurrent same-user swap between
- * check and operation - that residual TOCTOU risk is accepted under the same-OS-user limit.
+ * Amendment rule 8 and amendment 2 C: the configured root itself is lstat-ed first (a symlinked
+ * or non-directory root is unsafe, a missing root is missing, other filesystem errors are
+ * uncertain and therefore unsafe), then every ancestor under the root must lstat as a real
+ * directory before a reference can count as available. Only the exact normalized spelling of
+ * `ref` is checkable; anything else is unsafe. These pathname checks do not prove resistance to
+ * a concurrent same-user swap between check and operation - that residual TOCTOU risk is
+ * accepted under the same-OS-user limit.
  */
 export async function checkReference(ref: string, root: string, now: number = Date.now()): Promise<Availability> {
   if (!path.isAbsolute(ref)) return "unsafe";
+  if (path.normalize(ref) !== ref) return "unsafe";
+  const rootStat = await lstatNoFollow(root);
+  if (!rootStat.ok) return rootStat.missing ? "missing" : "unsafe";
+  if (rootStat.stat.isSymbolicLink() || !rootStat.stat.isDirectory()) return "unsafe";
   const rel = path.relative(root, ref);
   if (rel.length === 0 || rel.startsWith("..") || path.isAbsolute(rel)) return "unsafe";
   const parts = rel.split(path.sep);
   for (let i = 0; i < parts.length - 1; i++) {
     const ancestor = path.join(root, ...parts.slice(0, i + 1));
-    const ancestorStat = await lstat(ancestor).catch(() => null);
-    if (ancestorStat === null) return "missing";
-    if (ancestorStat.isSymbolicLink() || !ancestorStat.isDirectory()) return "unsafe";
+    const ancestorStat = await lstatNoFollow(ancestor);
+    if (!ancestorStat.ok) return ancestorStat.missing ? "missing" : "unsafe";
+    if (ancestorStat.stat.isSymbolicLink() || !ancestorStat.stat.isDirectory()) return "unsafe";
   }
-  const st = await lstat(ref).catch(() => null);
-  if (st === null) return "missing";
-  if (st.isSymbolicLink() || !st.isFile()) return "unsafe";
-  if (now - st.mtimeMs > REFERENCE_MAX_AGE_MS) return "expired";
+  const st = await lstatNoFollow(ref);
+  if (!st.ok) return st.missing ? "missing" : "unsafe";
+  if (st.stat.isSymbolicLink() || !st.stat.isFile()) return "unsafe";
+  if (now - st.stat.mtimeMs > REFERENCE_MAX_AGE_MS) return "expired";
   return "available";
 }
 
@@ -189,15 +211,34 @@ export function wrapperLine(ref: PriorReference, availability: Availability): st
     : `${UNAVAILABLE_PREFIX}${ref.reference} ${UNAVAILABLE_SUFFIX}`;
 }
 
-/** Regenerate exactly one wrapper line per reference from an already parsed header block. */
+/** Amendment 2 E: at most this many carried `Previous code guard reference:` lines per round. */
+export const MAX_CARRIED_REFERENCES = 20;
+
+/**
+ * Regenerate wrapper lines from an already parsed header block (amendment 2 E): check each
+ * recognized reference in existing order (prior header first, then its wrappers: newest first),
+ * retain only available ones, and emit at most MAX_CARRIED_REFERENCES
+ * `Previous code guard reference: <path>` lines - the first 20 available after deduplication.
+ * Unavailable wrappers are never emitted in new output (missing/expired/unsafe and over-cap
+ * references are omitted without a per-reference notice or name, and with no aggregate notice);
+ * the exact old unavailable spelling is still accepted on input and rechecked, retained only if
+ * now available and within the cap. The new bulk header line is separate from the 20, and no
+ * file is deleted by this rule.
+ */
 export async function renderHeaderReferenceLines(header: PriorHeader, root: string, now: number = Date.now()): Promise<string[]> {
-  return Promise.all(header.refs.map(async (r) => wrapperLine(r, await checkReference(r.reference, root, now))));
+  const out: string[] = [];
+  for (const ref of header.refs) {
+    if (out.length >= MAX_CARRIED_REFERENCES) break;
+    const availability = await checkReference(ref.reference, root, now);
+    if (availability !== "available") continue;
+    out.push(`${PREVIOUS_PREFIX}${ref.reference}`);
+  }
+  return out;
 }
 
 /**
- * Regenerate exactly one wrapper line per recognized reference, in encounter order:
- * `Previous code guard reference: <ref>` when the file safely resolves and is fresh,
- * `Unavailable code guard reference: <ref> (request source)` for missing/expired/unsafe.
+ * Regenerate carried wrapper lines for a previous summary (see parsePriorHeader for recognition
+ * and renderHeaderReferenceLines for the bounded, available-only emission of amendment 2 E).
  * Contents of old files are never copied.
  */
 export async function renderReferenceLines(previousSummary: string | undefined, root: string, now: number = Date.now()): Promise<string[]> {

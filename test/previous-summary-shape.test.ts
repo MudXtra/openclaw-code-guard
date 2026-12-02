@@ -5,7 +5,7 @@ import path from "node:path";
 import { createProvider } from "../src/provider.ts";
 import { makeFake } from "./support/fakeModels.ts";
 import { silentLogger, tmpRoot } from "./support/tmp.ts";
-import { OC } from "./support/hostContract.ts";
+import { OC, distSource } from "./support/hostContract.ts";
 import type { DetailedResult } from "../src/provider.ts";
 
 /**
@@ -54,17 +54,67 @@ function appendSummarySection(summary: string, section: string): string {
   return `${summary}${section}`;
 }
 
-/** Mirror of builtin normalizeLegacySplitTurnSummary (heading offset 30 = heading length + newline). */
+/** The host's exact REQUIRED_SUMMARY_SECTIONS list (builtin dist, verified by the parity test). */
+const REQUIRED_SUMMARY_SECTIONS = ["## Decisions", "## Open TODOs", "## Constraints/Rules", "## Pending user asks", "## Exact identifiers"];
+
+/** Exact mirror of the host's nestRequiredSummaryHeadings (demotes only canonical section headings). */
+function nestRequiredSummaryHeadings(text: string): string {
+  return text.replace(/^##[ \t]+\S.*$/gmu, (heading) => REQUIRED_SUMMARY_SECTIONS.some((required) => required === heading.trim()) ? heading.replace("##", "###") : heading);
+}
+
+/** Exact mirror of the host's normalizeLegacySplitTurnSummary (offset 30 = heading length). */
 function normalizeLegacySplitTurnSummary(summary: string | undefined): string | undefined {
-  if (summary === undefined) return undefined;
-  const start = summary.indexOf(SPLIT_TURN_HEADING);
-  if (start < 0) return summary;
-  const contentStart = start + 30;
-  const nest = (s: string) => s.replace(/^### /gm, "#### ").replace(/^## /gm, "### ").replace(/^# /gm, "## ");
-  return `${summary.slice(0, contentStart)}${nest(summary.slice(contentStart))}`;
+  const splitTurnStart = summary?.indexOf(SPLIT_TURN_HEADING) ?? -1;
+  if (!summary || splitTurnStart < 0) return summary;
+  const splitTurnContentStart = splitTurnStart + 30;
+  return `${summary.slice(0, splitTurnContentStart)}${nestRequiredSummaryHeadings(summary.slice(splitTurnContentStart))}`;
+}
+
+/** Extract one top-level `function name(...) { ... }` from the installed host's dist source text. */
+function hostFunctionSource(name: string): string | undefined {
+  const src = distSource(`function ${name}(`);
+  if (!src) return undefined;
+  const start = src.indexOf(`function ${name}(`);
+  const end = src.indexOf("\n}", start);
+  return end < 0 ? undefined : src.slice(start, end + 2);
+}
+
+/** Extract one top-level `const NAME = ...;` declaration from the installed host's dist source. */
+function hostConstSource(name: string): string | undefined {
+  const src = distSource(`const ${name} = `);
+  if (!src) return undefined;
+  const start = src.indexOf(`const ${name} = `);
+  const end = src.indexOf(";", start);
+  return end < 0 ? undefined : src.slice(start, end + 1);
+}
+
+/** The host's REAL normalizeLegacySplitTurnSummary rebuilt from its dist source (not a copy). */
+function hostNormalizeLegacySplitTurnSummary(): ((s: string | undefined) => string | undefined) | undefined {
+  const sectionsDecl = hostConstSource("REQUIRED_SUMMARY_SECTIONS");
+  const headingDecl = hostConstSource("SPLIT_TURN_SECTION_HEADING");
+  const nest = hostFunctionSource("nestRequiredSummaryHeadings");
+  const norm = hostFunctionSource("normalizeLegacySplitTurnSummary");
+  if (!sectionsDecl || !headingDecl || !nest || !norm) return undefined;
+  return new Function(`${sectionsDecl}\n${headingDecl}\n${nest}\n${norm}\nreturn normalizeLegacySplitTurnSummary;`)() as (s: string | undefined) => string | undefined;
 }
 
 describe("previousSummary in the real host shape (item A)", { skip: hasDist ? false : "openclaw dist not found" }, () => {
+  it("mirror parity: normalizeLegacySplitTurnSummary matches the host's real function (Merrick nit)", () => {
+    const host = hostNormalizeLegacySplitTurnSummary();
+    if (!host) return; // dist present but layout changed: same graceful skip as realCap()
+    const fixtures: (string | undefined)[] = [
+      undefined,
+      "",
+      "no heading here",
+      SPLIT_TURN_HEADING,
+      `${SPLIT_TURN_HEADING}\n\n## Decisions\n- pick A\n## Random heading\n### Sub\n# Title\n`,
+      `prelude\n${SPLIT_TURN_HEADING}\n\n## Exact identifiers\n- 42\n## Open TODOs\n- ship\n## Constraints/Rules\n- none\n## Pending user asks\n- none\n`,
+    ];
+    for (const fixture of fixtures) {
+      assert.equal(normalizeLegacySplitTurnSummary(fixture), host(fixture), `fixture ${JSON.stringify(fixture)}`);
+    }
+  });
+
   it("full body + host suffix: header consumed, host sections stay text, references carried", async () => {
     const cap = await realCap();
     if (!cap) return;
