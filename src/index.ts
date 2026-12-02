@@ -15,7 +15,7 @@ export default definePluginEntry({
   id: "code-guard",
   name: "Code Guard",
   description:
-    "Compaction provider that moves fenced code blocks into per-compaction bulk artifacts so summaries cannot corrupt code.",
+    "Compaction provider that moves fenced code and long tool-call arguments into per-compaction bulk files so summaries cannot corrupt code.",
   configSchema: buildJsonPluginConfigSchema(CONFIG_SCHEMA as unknown as Parameters<typeof buildJsonPluginConfigSchema>[0]),
   register(api) {
     const config = resolveConfig(api.pluginConfig);

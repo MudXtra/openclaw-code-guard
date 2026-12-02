@@ -1,4 +1,4 @@
-import { lstat, readdir, unlink } from "node:fs/promises";
+import { lstat, readdir, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { resolveRoot } from "./artifacts.ts";
 import { BULK_NAME } from "./bulk.ts";
@@ -48,6 +48,27 @@ export interface RetentionReport {
   errors: number;
 }
 
+/**
+ * The resolveRoot refusal checks re-run on a resolved real path: `/`, HOME, and any ancestor of
+ * the real `~/.openclaw` (falling back to its lexical path when it does not exist). resolveRoot
+ * checks the lexical path.resolve() result, so a root reached through a symlinked parent
+ * (e.g. /tmp/x/hlink -> parent of HOME, artifactRoot "/tmp/x/hlink/<user>") is accepted there
+ * while its real path is HOME; this catches that residual (Sentinel LOW L2 / Merrick finding 4).
+ */
+async function realPathRefused(real: string): Promise<boolean> {
+  const home = process.env["HOME"] ?? "";
+  if (real === path.sep) return true;
+  if (home !== "") {
+    if (real === path.resolve(home)) return true;
+    const homeReal = await realpath(path.resolve(home)).catch(() => path.resolve(home));
+    if (real === homeReal) return true;
+  }
+  const openclawLexical = path.resolve(home, ".openclaw");
+  const openclawReal = await realpath(openclawLexical).catch(() => openclawLexical);
+  const rel = path.relative(real, openclawReal);
+  return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
 async function tryRemove(file: string, kind: "bulk" | "legacy"): Promise<RetentionRemoval | "symlink" | undefined> {
   // Re-check type/identity immediately before unlink; symlinks are re-counted, never followed.
   const st = await lstat(file).catch(() => undefined);
@@ -93,6 +114,14 @@ export async function sweepRetention(root: string, opts: RetentionOptions): Prom
   if (!rootSt) return report; // missing root: nothing to do
   if (rootSt.isSymbolicLink() || !rootSt.isDirectory()) {
     report.errors++; // never follow symlinks, including the root itself
+    return report;
+  }
+  // Sentinel LOW L2 residual / Merrick finding 4: the checks in resolveRoot are lexical, so a
+  // root reached through a symlinked parent can resolve to HOME or `/`. Re-run the same refusal
+  // checks on the real path; if refused, count an error and remove nothing.
+  const real = await realpath(absRoot).catch((): string | undefined => undefined);
+  if (real === undefined || (await realPathRefused(real))) {
+    report.errors++;
     return report;
   }
   const entries = await readdir(absRoot).catch((): string[] => {

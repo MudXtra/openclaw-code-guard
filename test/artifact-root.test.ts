@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
@@ -85,6 +85,23 @@ describe("artifactRoot validation (refuses relative, /, HOME and ancestors of ~/
     expectRefused(os.tmpdir());
     await expectSweepRefused(os.tmpdir(), planted);
     rmSync(planted);
+  });
+
+  it("a root reached through a symlinked parent that resolves to HOME is refused with a planted file left in place", async () => {
+    // Sentinel LOW L2 residual / Merrick finding 4: `/tmp/x/hlink` -> parent of fakeHome makes
+    // `/tmp/x/hlink/<user>` a different lexical path from HOME that resolveRoot accepts, but its
+    // real path is HOME. The sweep must refuse it (one error) and remove nothing.
+    const linkDir = mkdtempSync(path.join(os.tmpdir(), "code-guard-link-"));
+    const link = path.join(linkDir, "hlink");
+    symlinkSync(path.dirname(fakeHome), link); // /tmp/x/hlink -> /tmp
+    const viaLink = path.join(link, path.basename(fakeHome)); // /tmp/x/hlink/<user>
+    const planted = plant(fakeHome, newBulkFileName(), 8 * DAY); // old bulk file: a real sweep would remove it
+    const report = await sweepRetention(viaLink, { apply: true, now: NOW });
+    assert.equal(report.errors, 1, "the symlinked-parent root resolving to HOME must count one error");
+    assert.equal(report.removals.length, 0, "nothing may be removed from a refused root");
+    assert.ok(existsSync(planted), "the planted file in HOME must survive");
+    rmSync(planted);
+    rmSync(linkDir, { recursive: true, force: true });
   });
 
   it("the default root and another absolute path under ~/.openclaw are accepted", async () => {
