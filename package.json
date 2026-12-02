@@ -1,7 +1,7 @@
 {
   "name": "openclaw-compaction-code-guard",
   "version": "0.1.0",
-  "description": "OpenClaw compaction provider that extracts fenced code blocks to content-addressed artifacts so summaries can never corrupt code.",
+  "description": "OpenClaw compaction provider that moves fenced code and long tool-call arguments into per-compaction bulk files so summaries cannot corrupt code.",
   "type": "module",
   "private": true,
   "license": "UNLICENSED",

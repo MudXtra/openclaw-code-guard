@@ -1,7 +1,7 @@
 {
   "id": "code-guard",
   "name": "Code Guard",
-  "description": "Compaction provider that moves fenced code blocks into per-compaction bulk artifacts so summaries cannot corrupt code.",
+  "description": "Compaction provider that moves fenced code and long tool-call arguments into per-compaction bulk files so summaries cannot corrupt code.",
   "categories": [
     "context"
   ],
