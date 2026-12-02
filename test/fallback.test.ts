@@ -34,7 +34,7 @@ describe("fallback matrix (host view)", () => {
     const out = await hostCompact(provider, { messages: MESSAGES }, () => BUILTIN);
     assert.equal(out.source, "fallback");
     assert.equal(out.summary, BUILTIN);
-    assert.match(out.warnings[0]!, /bulk root unavailable/);
+    assert.match(out.warnings[0]!, /code-guard: storage/);
     assert.equal(readdirSync(parent).filter((f) => BULK_NAME.test(f)).length, 0, "no partial file was ever referenced");
   });
 
@@ -44,7 +44,7 @@ describe("fallback matrix (host view)", () => {
     const out = await hostCompact(provider, { messages: MESSAGES }, () => BUILTIN);
     assert.equal(out.source, "fallback");
     assert.equal(out.summary, BUILTIN);
-    assert.match(out.warnings[0]!, /forced model failure/);
+    assert.match(out.warnings[0]!, /code-guard: completion/);
     const files = readdirSync(root).filter((f) => BULK_NAME.test(f));
     assert.equal(files.length, 1, "a complete (unreferenced) file remains, removed later by age");
   });
@@ -53,14 +53,14 @@ describe("fallback matrix (host view)", () => {
     const provider = providerAt(tmpRoot(), "returns-empty");
     const out = await hostCompact(provider, { messages: MESSAGES }, () => BUILTIN);
     assert.equal(out.source, "fallback");
-    assert.match(out.warnings[0]!, /model output rejected: empty/);
+    assert.match(out.warnings[0]!, /code-guard: output/);
   });
 
   it("fenced-code output: provider throws; host falls back", async () => {
     const provider = providerAt(tmpRoot(), "returns-fenced");
     const out = await hostCompact(provider, { messages: MESSAGES }, () => BUILTIN);
     assert.equal(out.source, "fallback");
-    assert.match(out.warnings[0]!, /model output rejected: fenced-code/);
+    assert.match(out.warnings[0]!, /code-guard: output/);
   });
 
   it("caller abort propagates through the host (no fallback)", async () => {

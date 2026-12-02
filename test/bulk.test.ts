@@ -64,7 +64,7 @@ describe("bulk file (build contract)", () => {
     const first = serializeBulkFile(buildBulkFile([{ info: "ts", body: "first" }]));
     await publishFile(root, name, first);
     const second = serializeBulkFile(buildBulkFile([{ info: "ts", body: "second" }]));
-    await assert.rejects(publishFile(root, name, second), /bulk publish failed: EEXIST/);
+    await assert.rejects(publishFile(root, name, second), /code-guard: storage/);
     assert.equal(readFileSync(path.join(root, name), "utf8"), first);
   });
 

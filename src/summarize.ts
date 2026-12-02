@@ -4,6 +4,14 @@ import type { GuardConfig, SummarizeParams } from "./types.ts";
 /** Fixed model for the single reduced-messages completion (host policy must allow the override). */
 export const GUARD_MODEL = "gatekeeper/chat";
 
+/**
+ * Rule 4: conservative UTF-8 byte cap on the exact system + user prompt (512 KiB). Over the cap the
+ * compaction fails once with `input-too-large` and no model call; there is no chunking. This is a
+ * byte bound, not a tokenizer guarantee - a provider may still reject an in-cap prompt, which then
+ * falls back safely.
+ */
+export const MAX_PROMPT_BYTES = 524_288;
+
 export const SYSTEM_PROMPT = `You are the compaction summarizer for a coding agent. Write a dense, factual summary of the conversation so the agent can continue the work without the original messages.
 CODE-GUARD RULES:
 - All fenced code from this conversation has been moved into one bulk file: {bulkPath}. In the transcript below, every extracted code block is replaced by [[CODE-GUARD-BLOCK:<n>]]; block n is the n-th entry of that file.

@@ -191,8 +191,31 @@ async function main(): Promise<void> {
     } catch (err) {
       const e = err as { name?: string; code?: string; message?: string };
       if (s.expect === "deny") {
-        check(`scenario ${s.name}`, e.name === "LlmCompleteError" && e.code === "LLM_COMPLETION_NOT_AUTHORIZED", `${e.name}: ${e.message ?? ""}`);
-        if (s.namesPlugin) check(`scenario ${s.name}: error names plugin "code-guard" (caller resolution evidence)`, /plugin "code-guard"/.test(e.message ?? ""), e.message ?? "");
+        // Amendment rule 5: the provider rethrows policy denials as a fresh content-free
+        // CodeGuardError("code-guard: completion"); the raw LlmCompleteError no longer crosses
+        // the provider boundary. Prove the denial at its source (the host runtime facade under the
+        // same snapshot) and accept the canonical sanitized error as the provider's contract.
+        let rawDeny = "";
+        try {
+          const probeInstance = getPluginInstance(record);
+          await probeInstance.wrap(() =>
+            createRuntimeLlm({ getConfig: readRuntimeConfig, authority: { allowComplete: true } }).complete({
+              messages: [{ role: "user", content: "proof probe" }],
+              model: MODEL,
+              purpose: "code-guard.proof",
+            }),
+          )();
+        } catch (raw) {
+          const r = raw as { name?: string; code?: string; message?: string };
+          rawDeny = `${r.name ?? ""}:${r.code ?? ""} ${r.message ?? ""}`.trim();
+        }
+        const rawIsDeny = rawDeny.startsWith("LlmCompleteError:LLM_COMPLETION_NOT_AUTHORIZED") || /not allowlisted/.test(rawDeny);
+        const canonical = e.name === "CodeGuardError" && e.code === "completion" && e.message === "code-guard: completion";
+        if (s.namesPlugin) {
+          // The raw facade error still names the plugin (caller resolution evidence).
+          check(`scenario ${s.name}: error names plugin "code-guard" (caller resolution evidence)`, /plugin "code-guard"/.test(rawDeny), rawDeny || (e.message ?? ""));
+        }
+        check(`scenario ${s.name}`, rawIsDeny && canonical, `raw=${rawDeny || "none"}; provider=${e.name}: ${e.message ?? ""}`);
       } else {
         // A provider-side failure (CodeGuardError) still proves the host policy let the completion through.
         const passedPolicy = e.name !== "LlmCompleteError" || e.code !== "LLM_COMPLETION_NOT_AUTHORIZED";

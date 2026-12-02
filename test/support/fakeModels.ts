@@ -1,9 +1,11 @@
 import type { CompleteFn, CompleteRequest } from "../../src/types.ts";
 
-export type FakeMode = "obedient" | "throws" | "returns-empty" | "returns-fenced" | "hangs-until-abort";
+export type FakeMode = "obedient" | "throws" | "returns-empty" | "returns-fenced" | "hangs-until-abort" | "custom";
 
 export interface FakeOptions {
   mode: FakeMode;
+  /** Model text for mode "custom". */
+  text?: string;
 }
 
 export interface Fake {
@@ -32,6 +34,8 @@ export function makeFake(opts: FakeOptions): Fake {
     switch (opts.mode) {
       case "obedient":
         return { text: OBEDENT_TEXT };
+      case "custom":
+        return { text: opts.text ?? "" };
       case "throws":
         throw new Error("forced model failure");
       case "returns-empty":

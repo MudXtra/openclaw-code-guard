@@ -1,10 +1,10 @@
 import { bodyOf, parseFences } from "./fences.ts";
 import { sha256Hex } from "./artifacts.ts";
-import type { AgentMessage, Block } from "./types.ts";
+import type { AgentMessage, Block, ToolCallBlock } from "./types.ts";
 
-/** One fenced-code occurrence. Duplicates of the same body are separate occurrences. */
+/** One code occurrence (fence body or long tool-call argument). Duplicates are separate occurrences. */
 export interface CodeBlock {
-  /** Exact fence info string (text after the opening fence, trimmed). */
+  /** Exact fence info string, or `toolCall:<JSON name>.<JSON path>` for a tool-call argument. */
   info: string;
   /** Exact body bytes as a string (UTF-8 round trip via bulk file base64). */
   body: string;
@@ -21,6 +21,9 @@ export interface Extraction {
   reducedPreviousSummary?: string;
 }
 
+/** Tool-call argument strings of at least this many UTF-8 bytes move to the bulk file (rule 2). */
+export const MIN_TOOLCALL_ARG_BYTES = 256;
+
 export function normalizeMessages(raw: unknown[]): AgentMessage[] {
   return raw.map((m) => {
     if (m && typeof m === "object") return m as AgentMessage;
@@ -32,6 +35,12 @@ export function blockMarker(oneBasedIndex: number): string {
   return `[[CODE-GUARD-BLOCK:${oneBasedIndex}]]`;
 }
 
+/** Append one block and return the marker that now stands in for it. */
+function appendBlock(info: string, body: string, sourceMessageIndex: number, blocks: CodeBlock[]): string {
+  blocks.push({ info, body, sha256: sha256Hex(body), sourceMessageIndex });
+  return blockMarker(blocks.length); // blocks.length is the 1-based index of the block just appended
+}
+
 /**
  * Replace every fence span in `text` with its marker and append the blocks to `blocks`.
  * The marker index is the block's 1-based position in the shared `blocks` array.
@@ -41,50 +50,96 @@ export function blockMarker(oneBasedIndex: number): string {
 function replaceFences(text: string, sourceMessageIndex: number, blocks: CodeBlock[]): string {
   const spans = parseFences(text);
   if (spans.length === 0) return text;
-  const startCount = blocks.length;
   let out = "";
   let last = 0;
-  for (let k = 0; k < spans.length; k++) {
-    const s = spans[k]!;
+  for (const s of spans) {
     out += text.slice(last, s.start);
-    const body = bodyOf(text, s);
-    blocks.push({ info: s.info, body, sha256: sha256Hex(body), sourceMessageIndex });
-    out += blockMarker(startCount + k + 1);
+    out += appendBlock(s.info, bodyOf(text, s), sourceMessageIndex, blocks);
     last = s.end;
   }
   return out + text.slice(last);
 }
 
+/** `toolCall:` + JSON.stringify(name) + `.` + JSON.stringify(path) - JSON escaping keeps it unambiguous. */
+export function toolCallArgInfo(name: string, trail: (string | number)[]): string {
+  return `toolCall:${JSON.stringify(name)}.${JSON.stringify(trail)}`;
+}
+
 /**
- * Reduce one message content: string content and `text` blocks are fence-extracted; nested
- * `content` of non-toolCall/non-thinking blocks is walked recursively. Tool-call arguments and
- * thinking blocks are never inspected, so their content is left unchanged.
+ * Walk a tool-call `arguments` value depth-first (objects in ECMAScript `Object.keys` order, arrays
+ * in ascending index order) and replace every string of >= MIN_TOOLCALL_ARG_BYTES UTF-8 bytes with
+ * its block marker. Shorter strings, non-string primitives and the overall shape stay unchanged.
+ */
+function reduceArguments(value: unknown, name: string, trail: (string | number)[], messageIndex: number, blocks: CodeBlock[]): unknown {
+  if (typeof value === "string") {
+    if (Buffer.byteLength(value, "utf8") < MIN_TOOLCALL_ARG_BYTES) return value;
+    return appendBlock(toolCallArgInfo(name, trail), value, messageIndex, blocks);
+  }
+  if (Array.isArray(value)) return value.map((v, i) => reduceArguments(v, name, [...trail, i], messageIndex, blocks));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      out[key] = reduceArguments((value as Record<string, unknown>)[key], name, [...trail, key], messageIndex, blocks);
+    }
+    return out;
+  }
+  return value;
+}
+
+/**
+ * Reduce one block. `thinking` blocks are omitted completely (rule 2). A `toolCall` block keeps only
+ * `type`, string `id`, string `name` and the reduced `arguments`, so no extra field can leak a
+ * removed value back into the serialized prompt. `text` blocks are fence-extracted; other blocks
+ * with nested content are walked recursively.
+ */
+function reduceBlock(b: Block, messageIndex: number, blocks: CodeBlock[]): Block | undefined {
+  if (b.type === "thinking") return undefined;
+  if (b.type === "toolCall") {
+    const name = typeof b["name"] === "string" ? (b["name"] as string) : "";
+    const reduced: ToolCallBlock = {
+      type: "toolCall",
+      ...(typeof b["id"] === "string" ? { id: b["id"] as string } : {}),
+      ...(typeof b["name"] === "string" ? { name: b["name"] as string } : {}),
+      ...("arguments" in b ? { arguments: reduceArguments(b["arguments"], name, [], messageIndex, blocks) } : {}),
+    };
+    return reduced;
+  }
+  if (b.type === "text" && typeof b["text"] === "string") {
+    return { ...b, text: replaceFences(b["text"] as string, messageIndex, blocks) };
+  }
+  const inner = b["content"];
+  if (typeof inner === "string" || Array.isArray(inner)) {
+    return { ...b, content: reduceContent(inner as string | Block[], messageIndex, blocks) };
+  }
+  return b;
+}
+
+/**
+ * Reduce one message content: string content and `text` blocks are fence-extracted; `thinking`
+ * blocks are dropped; `toolCall` blocks are reduced to their allowed fields with long arguments
+ * extracted; other blocks keep their shape and their nested content is walked recursively.
  */
 function reduceContent(content: string | Block[] | undefined, messageIndex: number, blocks: CodeBlock[]): string | Block[] | undefined {
   if (typeof content === "string") return replaceFences(content, messageIndex, blocks);
   if (!Array.isArray(content)) return content;
   const out: Block[] = [];
   for (const b of content) {
-    if (b && typeof b === "object") {
-      if (b.type === "text" && typeof b["text"] === "string") {
-        out.push({ ...b, text: replaceFences(b["text"] as string, messageIndex, blocks) });
-        continue;
-      }
-      const inner = b["content"];
-      if (b.type !== "toolCall" && b.type !== "thinking" && (typeof inner === "string" || Array.isArray(inner))) {
-        out.push({ ...b, content: reduceContent(inner as string | Block[], messageIndex, blocks) });
-        continue;
-      }
+    if (!b || typeof b !== "object") {
+      out.push(b as Block);
+      continue;
     }
-    out.push(b as Block);
+    const reduced = reduceBlock(b, messageIndex, blocks);
+    if (reduced !== undefined) out.push(reduced);
   }
   return out;
 }
 
 /**
- * Pure extraction (no fs): collect fenced code from previousSummary first, then from every
- * message, in encounter order. The reduced forms carry `[[CODE-GUARD-BLOCK:<n>]]` markers whose
- * index refers to the single bulk file built from `blocks`.
+ * Pure extraction (no fs): collect fenced code (and long tool-call arguments) from previousSummary
+ * first, then from every message, in encounter order. The caller passes the previous summary with
+ * its provenance header block already removed (see src/references.ts), so only genuine code and
+ * untrusted legacy text remain here. The reduced forms carry `[[CODE-GUARD-BLOCK:<n>]]` markers
+ * whose index refers to the single bulk file built from `blocks`.
  */
 export function extractCode(rawMessages: unknown[], previousSummary: string | undefined): Extraction {
   const blocks: CodeBlock[] = [];

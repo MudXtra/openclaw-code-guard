@@ -38,7 +38,7 @@ describe("log hygiene", () => {
     const { logger, lines } = captureLogger();
     const provider = createProvider({ complete: makeFake({ mode: "returns-empty" }).complete, logger, config: { enabled: true, artifactRoot: tmpRoot(), maxSummaryTokens: 4096 } });
     await assert.rejects(provider.summarize({ messages: MESSAGES }));
-    assert.ok(lines.some((l) => l === "code-guard: model output rejected (empty); host will fall back"));
+    assert.ok(lines.some((l) => l === "code-guard: output"));
     for (const line of lines) {
       assert.match(line, /^code-guard: /);
       assert.ok(!line.includes("SECRET_MARKER") && !line.includes("hunter2") && !line.includes("```"));

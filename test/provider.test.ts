@@ -56,19 +56,19 @@ describe("provider (option 2)", () => {
 
   it("model error propagates as a provider failure (host falls back); the published file stays unreferenced by the host", async () => {
     const { root, provider } = harness("throws");
-    await assert.rejects(provider.summarize({ messages: MESSAGES }), /forced model failure/);
+    await assert.rejects(provider.summarize({ messages: MESSAGES }), /code-guard: completion/);
     const { readdirSync } = await import("node:fs");
     assert.equal(readdirSync(root).filter((f) => BULK_NAME.test(f)).length, 1, "complete file exists but the host summary will not reference it");
   });
 
   it("empty model output is rejected", async () => {
     const { provider } = harness("returns-empty");
-    await assert.rejects(provider.summarize({ messages: MESSAGES }), /model output rejected: empty/);
+    await assert.rejects(provider.summarize({ messages: MESSAGES }), /code-guard: output/);
   });
 
   it("fenced model output is rejected", async () => {
     const { provider } = harness("returns-fenced");
-    await assert.rejects(provider.summarize({ messages: MESSAGES }), /model output rejected: fenced-code/);
+    await assert.rejects(provider.summarize({ messages: MESSAGES }), /code-guard: output/);
   });
 
   it("caller abort before the call propagates untouched", async () => {

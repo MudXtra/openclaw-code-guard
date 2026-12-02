@@ -26,22 +26,38 @@ describe("extractCode (option 2)", () => {
     assert.equal((ex.reducedMessages[1]!.content as Array<Record<string, unknown>>)[0]!["text"], "t\n[[CODE-GUARD-BLOCK:4]]");
   });
 
-  it("tool-call arguments and thinking blocks are not inspected; nested tool-result content is", () => {
+  it("long tool-call arguments move to bulk; thinking blocks are dropped; nested tool-result content is extracted", () => {
+    const longArg = "x".repeat(300); // >= 256 UTF-8 bytes: moves to bulk with a toolCall: info
+    const shortArg = { code: "```\nx\n```" }; // < 256 bytes: stays inline, never scanned for fences
     const msg: AgentMessage = {
       role: "assistant",
       content: [
-        { type: "toolCall", id: "t1", name: "read", arguments: { code: "```\nx\n```" } },
+        { type: "toolCall", id: "t1", name: "read", arguments: { code: longArg } },
         { type: "thinking", text: "```\nthink\n```" },
         { type: "toolResult", toolCallId: "t1", content: [{ type: "text", text: "```\nresult\n```" }] },
       ],
     };
     const ex = extractCode([msg], undefined);
-    assert.equal(ex.blocks.length, 1);
-    assert.equal(ex.blocks[0]!.body, "result");
+    assert.equal(ex.blocks.length, 2);
+    assert.equal(ex.blocks[0]!.info, 'toolCall:"read".["code"]');
+    assert.equal(ex.blocks[0]!.body, longArg);
+    assert.equal(ex.blocks[1]!.body, "result");
     const c = ex.reducedMessages[0]!.content as Array<Record<string, unknown>>;
-    assert.deepEqual(c[0], msg.content![0], "toolCall block untouched (arguments never scanned)");
-    assert.equal(c[1]!["text"], "```\nthink\n```", "thinking block untouched");
-    assert.equal((c[2]!["content"] as Array<Record<string, unknown>>)[0]!["text"], "[[CODE-GUARD-BLOCK:1]]");
+    assert.deepEqual(c[0], { type: "toolCall", id: "t1", name: "read", arguments: { code: "[[CODE-GUARD-BLOCK:1]]" } });
+    assert.equal(c.length, 2, "thinking block omitted completely");
+    assert.equal(c[1]!["type"], "toolResult");
+    assert.equal((c[1]!["content"] as Array<Record<string, unknown>>)[0]!["text"], "[[CODE-GUARD-BLOCK:2]]");
+  });
+
+  it("short tool-call arguments stay inline and are not scanned for fences", () => {
+    const args = { code: "```\nx\n```" };
+    const msg: AgentMessage = {
+      role: "assistant",
+      content: [{ type: "toolCall", id: "t1", name: "read", arguments: args }],
+    };
+    const ex = extractCode([msg], undefined);
+    assert.equal(ex.blocks.length, 0);
+    assert.deepEqual(ex.reducedMessages[0]!.content, [{ type: "toolCall", id: "t1", name: "read", arguments: args }]);
   });
 
   it("duplicate bodies are separate occurrences with the same sha256", () => {

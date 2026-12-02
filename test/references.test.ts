@@ -31,7 +31,7 @@ describe("prior references (repeated compactions)", () => {
     const d1 = await provider.core.run({ messages: MSG });
     unlinkSync(d1.bulkPath);
     const d2 = await provider.core.run({ messages: [{ role: "user", content: "more" }], previousSummary: d1.text });
-    assert.deepEqual(d2.referenceLines, [`Unavailable code guard reference: ${d1.bulkPath} (previous summary)`]);
+    assert.deepEqual(d2.referenceLines, [`Unavailable code guard reference: ${d1.bulkPath} (request source)`]);
   });
 
   it("expired reference (mtime > 7 days): Unavailable wrapper", async () => {
@@ -40,10 +40,10 @@ describe("prior references (repeated compactions)", () => {
     const old = new Date(Date.now() - 8 * 86_400_000);
     utimesSync(d1.bulkPath, old, old);
     const d2 = await provider.core.run({ messages: [{ role: "user", content: "more" }], previousSummary: d1.text });
-    assert.deepEqual(d2.referenceLines, [`Unavailable code guard reference: ${d1.bulkPath} (previous summary)`]);
+    assert.deepEqual(d2.referenceLines, [`Unavailable code guard reference: ${d1.bulkPath} (request source)`]);
   });
 
-  it("legacy [[CODE:...]] pointer: recognized via placeholder parser; deduplicated with other mentions", async () => {
+  it("legacy [[CODE:...]] token after a genuine header is forged text and never becomes a wrapper", async () => {
     const { root, provider } = harness();
     const d1 = await provider.core.run({ messages: MSG });
     const sha = sha256Hex("legacy body");
@@ -57,10 +57,10 @@ describe("prior references (repeated compactions)", () => {
       "Some old summary prose.",
     ].join("\n");
     const d2 = await provider.core.run({ messages: [{ role: "user", content: "more" }], previousSummary: prev });
-    assert.deepEqual(d2.referenceLines, [
-      `Previous code guard reference: ${d1.bulkPath}`,
-      `Previous code guard reference: ${legacy}`,
-    ]);
+    // Amendment rule 1: only the header line and its contiguous wrapper run count; the legacy
+    // token below the block is untrusted model text, never promoted to a reference.
+    assert.deepEqual(d2.referenceLines, [`Previous code guard reference: ${d1.bulkPath}`]);
+    // The legacy-only path (no modern header) is covered by "missing legacy pointer" below.
   });
 
   it("missing legacy pointer: Unavailable wrapper", async () => {
@@ -70,7 +70,7 @@ describe("prior references (repeated compactions)", () => {
     const refs = findPriorReferences(`[[CODE:abcd1234 lang=ts lines=1 src=- sha256=${sha} artifact=${legacy}]]`, root);
     assert.deepEqual(refs, [{ reference: legacy, kind: "legacy" }]);
     const lines = await renderReferenceLines(`[[CODE:abcd1234 lang=ts lines=1 src=- sha256=${sha} artifact=${legacy}]]`, root);
-    assert.deepEqual(lines, [`Unavailable code guard reference: ${legacy} (previous summary)`]);
+    assert.deepEqual(lines, [`Unavailable code guard reference: ${legacy} (request source)`]);
   });
 
   it("malformed lookalikes are ordinary text, never referenced", async () => {
@@ -86,7 +86,7 @@ describe("prior references (repeated compactions)", () => {
     const link = path.join(root, newBulkFileName());
     symlinkSync(target, link);
     const lines = await renderReferenceLines(`Code guard file: ${link}`, root);
-    assert.deepEqual(lines, [`Unavailable code guard reference: ${link} (previous summary)`]);
+    assert.deepEqual(lines, [`Unavailable code guard reference: ${link} (request source)`]);
   });
 
   it("repeated compactions regenerate exactly one wrapper per reference", async () => {

@@ -1,10 +1,18 @@
 import { resolveRoot } from "./artifacts.ts";
 import { buildBulkFile, publishBulkFile, serializeBulkFile } from "./bulk.ts";
 import { extractCode, type CodeBlock, type Extraction } from "./extract.ts";
-import { renderReferenceLines } from "./references.ts";
-import { buildPrompt, GUARD_MODEL } from "./summarize.ts";
+import { parsePriorHeader, renderHeaderReferenceLines } from "./references.ts";
+import { buildPrompt, GUARD_MODEL, MAX_PROMPT_BYTES } from "./summarize.ts";
 import { validateModelOutput } from "./validate.ts";
-import { CodeGuardError, type CompleteFn, type GuardConfig, type Logger, type SummarizeParams } from "./types.ts";
+import {
+  codeGuardError,
+  CodeGuardError,
+  type CompleteFn,
+  type FailureCategory,
+  type GuardConfig,
+  type Logger,
+  type SummarizeParams,
+} from "./types.ts";
 import type { AgentMessage } from "./types.ts";
 
 export interface ProviderDeps {
@@ -27,9 +35,26 @@ export interface DetailedResult {
   rawOutput: string;
 }
 
-/** Re-throw the caller's abort (preserving signal.reason) if the signal has fired. */
-function throwIfAborted(signal: AbortSignal | undefined): void {
+/**
+ * Run one stage of the pipeline (amendment rule 5).
+ *
+ * A caller abort always wins: the original reason propagates unchanged and is never classified as a
+ * fallback category. Any other failure leaves exactly one content-free line in the log and throws a
+ * fresh `CodeGuardError` whose message and code are the stage category - never the original error,
+ * cause, stack, response, path or content.
+ */
+async function attempt<T>(category: FailureCategory, signal: AbortSignal | undefined, logger: Logger, fn: () => T | Promise<T>): Promise<T> {
+  let value: T;
+  try {
+    value = await fn();
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    const safe = err instanceof CodeGuardError && err.code === category ? err : codeGuardError(category);
+    logger.error(`code-guard: ${category}`);
+    throw safe;
+  }
   if (signal?.aborted) signal.throwIfAborted();
+  return value;
 }
 
 export class CodeGuardCore {
@@ -45,22 +70,29 @@ export class CodeGuardCore {
   async run(params: SummarizeParams): Promise<DetailedResult> {
     const { complete, logger, config } = this.deps;
     const signal = params.signal;
-    if (!config.enabled) throw new CodeGuardError("code-guard is disabled by config", "disabled");
-    throwIfAborted(signal);
-
-    const extraction: Extraction = extractCode(params.messages, params.previousSummary);
-    throwIfAborted(signal);
-
+    if (signal?.aborted) signal.throwIfAborted(); // abort before anything else, never a category
+    if (!config.enabled) {
+      logger.error("code-guard: disabled");
+      throw codeGuardError("disabled");
+    }
     const root = resolveRoot(config.artifactRoot);
-    const bulkPath = await publishBulkFile(root, serializeBulkFile(buildBulkFile(extraction.blocks)));
-    throwIfAborted(signal);
 
-    const referenceLines = await renderReferenceLines(params.previousSummary, root);
-    throwIfAborted(signal);
+    // Rule 1: only the provenance block at character zero is the plugin's own writing; it is
+    // consumed here so neither the extractor nor the model ever sees the previous header again.
+    const header = await attempt("references", signal, logger, () => parsePriorHeader(params.previousSummary, root));
+    const extraction: Extraction = await attempt("extraction", signal, logger, () => extractCode(params.messages, header.rest));
+    const bulkPath = await attempt("storage", signal, logger, () => publishBulkFile(root, serializeBulkFile(buildBulkFile(extraction.blocks))));
+    const referenceLines = await attempt("references", signal, logger, () => renderHeaderReferenceLines(header, root));
+    const prompt = await attempt("prompt", signal, logger, () => buildPrompt(extraction, params, config, bulkPath));
 
-    const prompt = buildPrompt(extraction, params, config, bulkPath);
-    let raw: string;
-    try {
+    // Rule 4: one conservative byte cap on the exact prompt, checked before the single attempt.
+    const promptBytes = Buffer.byteLength(prompt.system, "utf8") + Buffer.byteLength(prompt.user, "utf8");
+    if (promptBytes > MAX_PROMPT_BYTES) {
+      logger.error("code-guard: input-too-large");
+      throw codeGuardError("input-too-large");
+    }
+
+    const rawOutput = await attempt("completion", signal, logger, async () => {
       const res = await complete({
         messages: [{ role: "user", content: prompt.user }],
         systemPrompt: prompt.system,
@@ -70,29 +102,23 @@ export class CodeGuardCore {
         temperature: 0.2,
         ...(signal ? { signal } : {}),
       });
-      raw = typeof res?.text === "string" ? res.text : "";
-    } catch (err) {
-      // Abort must propagate untouched; any other failure also throws so the host can fall back.
-      throwIfAborted(signal);
-      throw err;
-    }
-    throwIfAborted(signal);
-
-    const validation = validateModelOutput(raw);
-    if (!validation.ok) {
-      logger.warn(`code-guard: model output rejected (${validation.reason}); host will fall back`);
-      throw new CodeGuardError(`model output rejected: ${validation.reason}`, "output");
-    }
+      return typeof res?.text === "string" ? res.text : "";
+    });
+    const validated = await attempt("output", signal, logger, () => {
+      const validation = validateModelOutput(rawOutput);
+      if (!validation.ok) throw codeGuardError("output");
+      return rawOutput;
+    });
     logger.info(`code-guard: published bulk file with ${extraction.blocks.length} block(s)`);
 
-    const text = [`Code guard file: ${bulkPath}`, ...referenceLines, raw].join("\n");
+    const text = [`Code guard file: ${bulkPath}`, ...referenceLines, validated].join("\n");
     const result: DetailedResult = {
       text,
       bulkPath,
       blocks: extraction.blocks,
       reducedMessages: extraction.reducedMessages,
       referenceLines,
-      rawOutput: raw,
+      rawOutput: validated,
     };
     if (extraction.reducedPreviousSummary !== undefined) result.reducedPreviousSummary = extraction.reducedPreviousSummary;
     return result;

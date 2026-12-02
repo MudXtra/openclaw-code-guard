@@ -55,6 +55,12 @@ async function tryRemove(file: string, kind: "bulk" | "legacy"): Promise<Retenti
  * greater than 7x24h by mtime is removed (or listed, when apply=false). Symlinks and unknown
  * names are left alone and counted; directories are never deleted; there is no size-pressure
  * eviction and no content inspection.
+ *
+ * Rule 8 (same-user race limit): root and bucket entries are lstat-checked and the target
+ * type/identity is rechecked immediately before each unlink. These pathname checks do NOT prove
+ * resistance to an adversarial concurrent same-user directory swap between check and operation;
+ * that residual TOCTOU risk is accepted under the already-stated same-OS-user limit and is not
+ * presented as isolation.
  */
 export async function sweepRetention(root: string, opts: RetentionOptions): Promise<RetentionReport> {
   const now = opts.now ?? Date.now();

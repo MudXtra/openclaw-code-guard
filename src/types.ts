@@ -69,6 +69,24 @@ export const DEFAULT_CONFIG: GuardConfig = {
   maxSummaryTokens: 4096,
 };
 
+/**
+ * Every non-abort failure the provider can observe, named by stage
+ * (docs/code-guard-host-contract-design.md, "Cross-review amendment" rule 5).
+ * The thrown error carries nothing but this category: no cause, stack, path or content.
+ */
+export const FAILURE_CATEGORIES = [
+  "disabled",
+  "extraction",
+  "storage",
+  "references",
+  "prompt",
+  "input-too-large",
+  "completion",
+  "output",
+  "internal",
+] as const;
+export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
+
 export class CodeGuardError extends Error {
   readonly code: string;
   constructor(message: string, code: string) {
@@ -76,4 +94,9 @@ export class CodeGuardError extends Error {
     this.name = "CodeGuardError";
     this.code = code;
   }
+}
+
+/** The one canonical error shape for a provider failure: message === `code-guard: <category>`. */
+export function codeGuardError(category: FailureCategory): CodeGuardError {
+  return new CodeGuardError(`code-guard: ${category}`, category);
 }
