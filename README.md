@@ -48,12 +48,21 @@ fails, OpenClaw writes its normal summary instead and nothing is lost.
    capabilities. For a dev checkout whose `node_modules` is a symlink, install from a copy of the
    checkout without `node_modules` — the code safety scan enforces a dependency boundary.)
 3. Set the configuration in section 5 (plugin entry, `llm` policy, provider setting).
-4. Reload plugins: `openclaw plugins reload code-guard`
+4. First install: reload plugins (`openclaw plugins reload code-guard`) or restart the gateway. Upgrade: restart the gateway (see below).
 
-Upgrading from an older code-guard build: change the config first, then swap in the new build,
-then reload. The new build rejects configs that still contain removed keys (section 5), so
-installing it over an old config fails registration with a config error until the config is
-migrated.
+Upgrading a running gateway from an older code-guard build needs a gateway restart.
+`openclaw plugins reload code-guard` is not enough on OpenClaw 2026.11.3: the running gateway
+keeps the old build's default config values (`mode`, `agents`, `artifactBase`, ...) even after
+they are removed from `openclaw.json`, so the new build's schema refuses the reload
+("schema is false"). The previous build keeps serving, so nothing breaks, but the upgrade does
+not happen until the restart. Order:
+
+1. Remove the keys this build dropped from `plugins.entries.code-guard.config` (section 5). The old build accepts the trimmed config.
+2. Install the new build (step 2 above).
+3. Restart the gateway. Do not reload.
+
+The new build rejects configs that still contain removed keys (section 5), so installing it over
+an unmigrated config fails registration with a config error until the keys are removed.
 
 ## 5. Configuration
 
@@ -81,7 +90,8 @@ migrated.
 Old configs containing keys this build removed (`mode`, `agents`, `artifactBase`, `retentionDays`,
 `pressureDays`, `maxRootMb`, `maxInlineLines`, `maxSummaryChars`, `sessionBucket`,
 `activeMessages`, `maxActiveBlocks`, `llmModel`) fail with a config error that lists them; remove
-those keys first (the "config first" step of section 4).
+those keys first, then install the new build and restart the gateway (section 4). A plugin reload
+is refused even after the keys are removed.
 
 Complete example (`openclaw.json` fragment):
 
@@ -130,9 +140,13 @@ Complete example (`openclaw.json` fragment):
 - Service `code-guard-retention`: runs at startup and hourly.
 - Removes recognized regular files strictly older than 7 days by modification time: bulk files
   directly under the root and legacy files inside `s-<16 hex>` buckets.
-- Recognized names only; never follows symlinks; never deletes folders. Unknown names and
-  symlinks are left alone and counted.
+- Recognized names only; never follows symlinks inside the root or as the root itself; a root
+  reached through a symlinked parent is checked by its real path; never deletes folders. Unknown
+  names and symlinks are left alone and counted.
 - Manual run: `npm run gc` (dry run — lists what would be removed) and `npm run gc -- --apply`.
+  With no `--root` it sweeps the default root and the per-agent roots under
+  `~/.openclaw/plugins/code-guard-compaction/agents/`, not a custom `artifactRoot`; pass
+  `--root <dir>` to sweep one root.
 
 ## 8. Reading a stored file
 
@@ -163,9 +177,9 @@ writes. The sweep's check-then-delete race is accepted under the same limit.
 
 ## 11. Uninstall and rollback
 
-- Roll back to a previous build: reinstall the previous plugin package (or previous checkout) and
-  reload plugins. If the current config uses keys the older build does not know, restore the
-  previous config alongside the build.
+- Roll back to a previous build: restore the previous config if the current one uses keys the
+  older build does not know, reinstall the previous plugin package (or checkout), then restart the
+  gateway. A plugin reload is not reliable across builds whose config schemas differ.
 - Remove the provider setting: delete `agents.defaults.compaction.provider`; the host returns to
   built-in summarization.
 - Remove the plugin entry: delete `plugins.entries.code-guard`.
