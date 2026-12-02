@@ -1,3 +1,5 @@
+> Historical baseline, not the build contract for the pending option-2 change. See [the current design](docs/code-guard-host-contract-design.md); this file describes the old implementation until Forge updates it.
+
 # code-guard — OpenClaw compaction provider (Stage 2)
 
 Extracts fenced code from the transcript into sha256-addressed artifacts, has the model summarize with `[[CODE:…]]` placeholders, validates the result (balanced fences, placeholders present, no unmatched fences), and re-inlines small active blocks verbatim. Any failure (other than a caller abort, which is re-thrown) makes OpenClaw fall back to built-in summarization.

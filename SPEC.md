@@ -1,3 +1,5 @@
+> Historical baseline, not the build contract for the pending option-2 change. See [the current design](docs/code-guard-host-contract-design.md); this file describes the old implementation until Forge updates it.
+
 # code-guard — OpenClaw compaction provider (Stage 2), route codebringer:02203
 Authority: Ray approved build + OFFLINE test only. FORBIDDEN: editing openclaw.json, installing/enabling on the live Gateway, restarting the gateway, editing ~/AtlasVault, exporting real transcripts outside this project, committing secrets or raw transcripts (corpus/real and corpus/raw are gitignored).
 
