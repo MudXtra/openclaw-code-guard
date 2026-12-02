@@ -16,6 +16,7 @@ export const CONFIG_SCHEMA = {
     maxInlineLines: { type: "integer", minimum: 0, maximum: 400, default: DEFAULT_CONFIG.maxInlineLines },
     maxSummaryChars: { type: "integer", minimum: 0, maximum: 16000, default: DEFAULT_CONFIG.maxSummaryChars, description: "Soft cap on the final summary size; largest inlined blocks are demoted to pointers above it (0 = off)." },
     sessionBucket: { type: "string", description: "Optional fixed artifact sub-directory; derived automatically when omitted." },
+    llmModel: { type: "string", description: "Explicit model ref for api.runtime.llm.complete (e.g. \"gatekeeper/chat\"). Requires host llm.allowModelOverride=true and the ref in llm.allowedModels; omit to use the default agent model." },
     activeMessages: { type: "integer", minimum: 1, maximum: 100, default: DEFAULT_CONFIG.activeMessages },
     maxActiveBlocks: { type: "integer", minimum: 0, maximum: 100, default: DEFAULT_CONFIG.maxActiveBlocks },
     maxSummaryTokens: { type: "integer", minimum: 256, maximum: 32768, default: DEFAULT_CONFIG.maxSummaryTokens },
@@ -49,5 +50,6 @@ export function resolveConfig(raw: Record<string, unknown> | undefined): GuardCo
     maxSummaryTokens: int(r["maxSummaryTokens"], DEFAULT_CONFIG.maxSummaryTokens, 256, 32768),
   };
   if (typeof r["sessionBucket"] === "string" && r["sessionBucket"].trim()) cfg.sessionBucket = r["sessionBucket"].trim();
+  if (typeof r["llmModel"] === "string" && r["llmModel"].trim()) cfg.llmModel = r["llmModel"].trim();
   return cfg;
 }

@@ -19,13 +19,14 @@ export default definePluginEntry({
     const complete: CompleteFn = async (req) => {
       const res = await api.runtime.llm.complete({
         messages: req.messages,
+        ...(req.model ?? config.llmModel ? { model: req.model ?? config.llmModel } : {}),
         ...(req.systemPrompt ? { systemPrompt: req.systemPrompt } : {}),
         ...(req.purpose ? { purpose: req.purpose } : {}),
         ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}),
         ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
         ...(req.signal ? { signal: req.signal } : {}),
       });
-      return { text: res.text };
+      return res;
     };
     if (config.agents.length === 0) {
       api.registerCompactionProvider(createProvider({ complete, logger: api.logger, config }));

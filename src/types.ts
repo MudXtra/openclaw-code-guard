@@ -24,6 +24,8 @@ export interface AgentMessage {
 
 export interface CompleteRequest {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
+  /** Explicit model ref (e.g. "gatekeeper/chat"); host policy must grant allowModelOverride + allowlist. */
+  model?: string;
   systemPrompt?: string;
   purpose?: string;
   maxTokens?: number;
@@ -76,6 +78,12 @@ export interface GuardConfig {
   maxSummaryChars: number;
   /** Optional fixed bucket name; otherwise derived (see bucket.ts). */
   sessionBucket?: string;
+  /**
+   * Explicit model ref passed to api.runtime.llm.complete (option 2). Empty/omitted means no override:
+   * the host resolves the target agent's configured model. When set, the host requires
+   * plugins.entries.code-guard.llm.allowModelOverride=true and the ref in llm.allowedModels.
+   */
+  llmModel?: string;
   /** Messages at the tail considered "recent" for activeness. */
   activeMessages: number;
   /** Hard cap on blocks that must survive (most recent win). */

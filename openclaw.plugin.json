@@ -83,6 +83,10 @@
         "type": "string",
         "description": "Optional fixed artifact sub-directory; derived automatically when omitted."
       },
+      "llmModel": {
+        "type": "string",
+        "description": "Explicit model ref for api.runtime.llm.complete (e.g. \"gatekeeper/chat\"). Requires host llm.allowModelOverride=true and the ref in llm.allowedModels; omit to use the default agent model."
+      },
       "activeMessages": {
         "type": "integer",
         "minimum": 1,
