@@ -48,8 +48,8 @@ describe("prior references (repeated compactions)", () => {
     const { root, provider } = harness();
     const d1 = await provider.core.run({ messages: MSG });
     const sha = sha256Hex("legacy body");
-    mkdirSync(path.join(root, "b1"));
-    const legacy = path.join(root, "b1", `${sha}.ts`);
+    mkdirSync(path.join(root, "s-0123456789abcdef"));
+    const legacy = path.join(root, "s-0123456789abcdef", `${sha}.ts`);
     writeFileSync(legacy, "legacy body");
     const prev = [
       `Code guard file: ${d1.bulkPath}`,
@@ -67,7 +67,7 @@ describe("prior references (repeated compactions)", () => {
   it("missing legacy pointer: recognized, rechecked, omitted while unavailable", async () => {
     const { root } = harness();
     const sha = sha256Hex("gone");
-    const legacy = path.join(root, "b1", `${sha}.ts`);
+    const legacy = path.join(root, "s-0123456789abcdef", `${sha}.ts`);
     const refs = findPriorReferences(`[[CODE:abcd1234 lang=ts lines=1 src=- sha256=${sha} artifact=${legacy}]]`, root);
     assert.deepEqual(refs, [{ reference: legacy, kind: "legacy" }]);
     const lines = await renderReferenceLines(`[[CODE:abcd1234 lang=ts lines=1 src=- sha256=${sha} artifact=${legacy}]]`, root);

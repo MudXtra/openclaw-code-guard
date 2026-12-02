@@ -2,14 +2,12 @@ import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { BULK_NAME } from "./bulk.ts";
+import { LEGACY_BUCKET, LEGACY_FILE } from "./gc.ts";
 import { findPlaceholders } from "./placeholder.ts";
 
 const DAY_MS = 86_400_000;
 /** Bulk/legacy references older than the retention window are expired, never silently dropped. */
 export const REFERENCE_MAX_AGE_MS = 7 * DAY_MS;
-
-const LEGACY_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,6}$/;
-const BUCKET_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Exact spellings (amendment rule 1 and rule 6). No other wording is emitted or accepted. */
 export const HEADER_PREFIX = "Code guard file: ";
@@ -35,11 +33,11 @@ function withinRoot(ref: string, root: string): boolean {
   return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
-/** Exact legacy path pattern: `<root>/<bucket>/<64 lowercase hex>.<1-6 lowercase alphanumeric>`. */
+/** Exact legacy path pattern: `<root>/s-<16 lowercase hex>/<64 lowercase hex>.<1-6 lowercase alphanumeric>`. */
 export function isLegacyPath(ref: string, root: string): boolean {
   if (!withinRoot(ref, root)) return false;
   const parts = path.relative(root, ref).split(path.sep);
-  return parts.length === 2 && BUCKET_NAME.test(parts[0]!) && LEGACY_FILE.test(parts[1]!);
+  return parts.length === 2 && LEGACY_BUCKET.test(parts[0]!) && LEGACY_FILE.test(parts[1]!);
 }
 
 /** True when `ref` is the exact bulk filename pattern sitting directly under `root`. */

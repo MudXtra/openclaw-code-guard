@@ -1,10 +1,19 @@
 import { lstat, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
+import { resolveRoot } from "./artifacts.ts";
 import { BULK_NAME } from "./bulk.ts";
 
 /** Exact legacy artifact name: `<64 lowercase hex>.<1-6 lowercase alphanumeric>`. */
 export const LEGACY_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,6}$/;
-const BUCKET_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Exact legacy bucket name: `s-<16 lowercase hex>`. One shared constant for the sweep here and
+ * for legacy reference recognition in references.ts, so the two cannot drift. The earlier loose
+ * `[A-Za-z0-9._-]{1,64}` pattern let the sweep enter unrelated folders (for example an agent
+ * workspace's image bucket) and delete look-alike files; any other directory name is now
+ * unknown and never entered.
+ */
+export const LEGACY_BUCKET = /^s-[0-9a-f]{16}$/;
 
 /** Retention is fixed at seven days (build contract); age must be STRICTLY greater. */
 export const RETENTION_MAX_AGE_MS = 7 * 86_400_000;
@@ -63,10 +72,13 @@ async function tryRemove(file: string, kind: "bulk" | "legacy"): Promise<Retenti
  * presented as isolation.
  */
 export async function sweepRetention(root: string, opts: RetentionOptions): Promise<RetentionReport> {
+  // Review L2: refuse unsafe roots (relative, `/`, HOME, ancestors of ~/.openclaw) here too, so a
+  // direct call (scripts/gc.ts --root) removes nothing and reports the config error.
+  const absRoot = resolveRoot(root);
   const now = opts.now ?? Date.now();
   const maxAgeMs = opts.maxAgeMs ?? RETENTION_MAX_AGE_MS;
   const report: RetentionReport = {
-    root,
+    root: absRoot,
     now,
     applied: opts.apply,
     bulkScanned: 0,
@@ -77,13 +89,13 @@ export async function sweepRetention(root: string, opts: RetentionOptions): Prom
     symlinks: 0,
     errors: 0,
   };
-  const rootSt = await lstat(root).catch(() => undefined);
+  const rootSt = await lstat(absRoot).catch(() => undefined);
   if (!rootSt) return report; // missing root: nothing to do
   if (rootSt.isSymbolicLink() || !rootSt.isDirectory()) {
     report.errors++; // never follow symlinks, including the root itself
     return report;
   }
-  const entries = await readdir(root).catch((): string[] => {
+  const entries = await readdir(absRoot).catch((): string[] => {
     report.errors++;
     return [];
   });
@@ -105,7 +117,7 @@ export async function sweepRetention(root: string, opts: RetentionOptions): Prom
     } else report.errors++;
   };
   for (const name of entries) {
-    const file = path.join(root, name);
+    const file = path.join(absRoot, name);
     const st = await lstat(file).catch(() => undefined);
     if (!st) {
       report.errors++;
@@ -116,7 +128,7 @@ export async function sweepRetention(root: string, opts: RetentionOptions): Prom
       continue;
     }
     if (st.isDirectory()) {
-      if (!BUCKET_NAME.test(name)) {
+      if (!LEGACY_BUCKET.test(name)) {
         report.unknownFiles++;
         continue;
       }

@@ -1,3 +1,4 @@
+import { resolveRoot } from "./artifacts.ts";
 import { DEFAULT_CONFIG, CodeGuardError, type GuardConfig } from "./types.ts";
 
 /** JSON schema for plugins.entries.code-guard.config (kept identical to openclaw.plugin.json#configSchema; a test enforces it). */
@@ -62,9 +63,14 @@ export function validateConfig(raw: Record<string, unknown> | undefined): void {
 export function resolveConfig(raw: Record<string, unknown> | undefined): GuardConfig {
   validateConfig(raw);
   const r = raw ?? {};
+  const artifactRoot = typeof r["artifactRoot"] === "string" && r["artifactRoot"].trim() ? r["artifactRoot"].trim() : DEFAULT_CONFIG.artifactRoot;
+  // Review L2: refuse relative, `/`, HOME and any other ancestor of `~/.openclaw` at config
+  // resolution (CodeGuardError category config), so no provider is registered and the sweep is
+  // never scheduled or run for such a root.
+  resolveRoot(artifactRoot);
   return {
     enabled: typeof r["enabled"] === "boolean" ? r["enabled"] : DEFAULT_CONFIG.enabled,
-    artifactRoot: typeof r["artifactRoot"] === "string" && r["artifactRoot"].trim() ? r["artifactRoot"].trim() : DEFAULT_CONFIG.artifactRoot,
+    artifactRoot,
     maxSummaryTokens:
       typeof r["maxSummaryTokens"] === "number"
         ? Math.min(32768, Math.max(256, Math.trunc(r["maxSummaryTokens"])))

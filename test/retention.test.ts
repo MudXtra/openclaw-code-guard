@@ -35,26 +35,26 @@ describe("retention sweep (code-guard-retention)", () => {
   it("legacy buckets, unknown names and symlinks: counts are truthful, nothing else touched", async () => {
     const root = tmpRoot();
     const sha = "a".repeat(64);
-    const freshLegacy = mkFile(root, path.join("b1", `${sha}.ts`), DAY, "fresh");
-    const oldLegacy = mkFile(root, path.join("b1", `${"b".repeat(64)}.json`), 8 * DAY, "old");
-    const unknownInBucket = mkFile(root, path.join("b1", "notes.txt"), 8 * DAY);
+    const freshLegacy = mkFile(root, path.join("s-0123456789abcdef", `${sha}.ts`), DAY, "fresh");
+    const oldLegacy = mkFile(root, path.join("s-0123456789abcdef", `${"b".repeat(64)}.json`), 8 * DAY, "old");
+    const unknownInBucket = mkFile(root, path.join("s-0123456789abcdef", "notes.txt"), 8 * DAY);
     const oldBulk = mkFile(root, newBulkFileName(), 8 * DAY, "bulk");
     const unknownTop = mkFile(root, "README.txt", 8 * DAY);
-    symlinkSync(freshLegacy, path.join(root, "b1", "link"));
+    symlinkSync(freshLegacy, path.join(root, "s-0123456789abcdef", "link"));
     symlinkSync(oldBulk, path.join(root, "slink"));
     const r = await sweepRetention(root, { apply: true, now: NOW });
     assert.deepEqual(
       r.removals.map((x) => `${x.kind}:${path.relative(root, x.file)}`).sort(),
-      [`bulk:${path.basename(oldBulk)}`, `legacy:${path.join("b1", `${"b".repeat(64)}.json`)}`].sort(),
+      [`bulk:${path.basename(oldBulk)}`, `legacy:${path.join("s-0123456789abcdef", `${"b".repeat(64)}.json`)}`].sort(),
     );
-    assert.equal(r.unknownFiles, 2); // README.txt + b1/notes.txt
+    assert.equal(r.unknownFiles, 2); // README.txt + s-0123456789abcdef/notes.txt
     assert.equal(r.symlinks, 2);
     assert.equal(r.errors, 0);
     assert.ok(existsSync(freshLegacy) && existsSync(unknownInBucket) && existsSync(unknownTop));
     // lstat: the symlink itself must survive; slink's target was removed, so it is now dangling
-    assert.ok(lstatSync(path.join(root, "b1", "link")).isSymbolicLink() && existsSync(path.join(root, "b1", "link")));
+    assert.ok(lstatSync(path.join(root, "s-0123456789abcdef", "link")).isSymbolicLink() && existsSync(path.join(root, "s-0123456789abcdef", "link")));
     assert.ok(lstatSync(path.join(root, "slink")).isSymbolicLink() && !existsSync(path.join(root, "slink")));
-    assert.ok(existsSync(path.join(root, "b1")), "directories are never deleted");
+    assert.ok(existsSync(path.join(root, "s-0123456789abcdef")), "directories are never deleted");
   });
 
   it("no pressure deletion: many fresh files are all kept", async () => {
