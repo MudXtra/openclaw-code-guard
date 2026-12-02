@@ -1,25 +1,28 @@
 import { buildJsonPluginConfigSchema, definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import path from "node:path";
 import { resolveRoot } from "./artifacts.ts";
 import { CONFIG_SCHEMA, resolveConfig } from "./config.ts";
+import { sweepRetention } from "./gc.ts";
 import { createProvider } from "./provider.ts";
+import { GUARD_MODEL } from "./summarize.ts";
 import type { CompleteFn } from "./types.ts";
 
 export { CONFIG_SCHEMA, resolveConfig } from "./config.ts";
 export { createProvider, CodeGuardCore } from "./provider.ts";
 
+const SWEEP_EVERY_MS = 3_600_000;
+
 export default definePluginEntry({
   id: "code-guard",
   name: "Code Guard",
   description:
-    "Compaction provider that moves fenced code blocks into content-addressed artifacts so summaries cannot corrupt code.",
+    "Compaction provider that moves fenced code blocks into per-compaction bulk artifacts so summaries cannot corrupt code.",
   configSchema: buildJsonPluginConfigSchema(CONFIG_SCHEMA as unknown as Parameters<typeof buildJsonPluginConfigSchema>[0]),
   register(api) {
     const config = resolveConfig(api.pluginConfig);
     const complete: CompleteFn = async (req) => {
       const res = await api.runtime.llm.complete({
         messages: req.messages,
-        ...(req.model ?? config.llmModel ? { model: req.model ?? config.llmModel } : {}),
+        ...(req.model ? { model: req.model } : {}),
         ...(req.systemPrompt ? { systemPrompt: req.systemPrompt } : {}),
         ...(req.purpose ? { purpose: req.purpose } : {}),
         ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}),
@@ -28,18 +31,30 @@ export default definePluginEntry({
       });
       return res;
     };
-    if (config.agents.length === 0) {
-      api.registerCompactionProvider(createProvider({ complete, logger: api.logger, config }));
-      return;
-    }
-    // One provider per agent: the host selects by id from that agent's own compaction.provider, and the
-    // summarize() call carries no agent identity, so the id is the only per-agent channel.
-    const base = resolveRoot(config.artifactBase);
-    for (const agent of config.agents) {
-      const root = path.join(base, agent);
-      api.registerCompactionProvider(
-        createProvider({ id: `code-guard-${agent}`, complete, logger: api.logger, config: { ...config, artifactRoot: root } }),
-      );
-    }
+    // Option 2: exactly one provider, one shared root; the model is fixed at GUARD_MODEL.
+    api.registerCompactionProvider(createProvider({ complete, logger: api.logger, config }));
+
+    // Retention service: startup + hourly sweep, host-owned scheduler lifecycle.
+    const root = resolveRoot(config.artifactRoot);
+    let handle: { cancel: () => void; stop: () => Promise<void> } | undefined;
+    api.registerService({
+      id: "code-guard-retention",
+      apiVersion: 2,
+      start: ({ scheduler }) => {
+        handle = scheduler.schedule({
+          id: "code-guard-retention-sweep",
+          delayMs: 0,
+          everyMs: SWEEP_EVERY_MS,
+          run: () => sweepRetention(root, { apply: true }),
+        });
+      },
+      stop: async () => {
+        const h = handle;
+        handle = undefined;
+        await h?.stop();
+      },
+    });
   },
 });
+
+export { GUARD_MODEL };

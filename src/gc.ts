@@ -1,95 +1,149 @@
-import { lstat, readdir, rmdir, unlink } from "node:fs/promises";
+import { lstat, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
+import { BULK_NAME } from "./bulk.ts";
 
-export const ARTIFACT_NAME = /^[0-9a-f]{64}\.[a-z0-9]{1,6}$/;
-const TMP_NAME = /^[0-9a-f]{64}\.[a-z0-9]{1,6}\.[0-9a-f]{12}\.tmp$/;
+/** Exact legacy artifact name: `<64 lowercase hex>.<1-6 lowercase alphanumeric>`. */
+export const LEGACY_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,6}$/;
+const BUCKET_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
-export interface GcOptions {
-  /** Delete artifacts whose mtime is older than this many days (mtime is refreshed whenever an artifact is reused). 0 = off. */
-  maxAgeDays: number;
-  /** Per-root size cap in bytes; oldest (by mtime) go first. 0 = off. */
-  maxBytes: number;
-  /** When over maxBytes, only artifacts unused for at least this many days may be evicted (0 = just the grace window). */
-  pressureAgeDays?: number;
-  /** Never delete anything newer than this many hours, whatever the caps say. */
-  graceHours: number;
+/** Retention is fixed at seven days (build contract); age must be STRICTLY greater. */
+export const RETENTION_MAX_AGE_MS = 7 * 86_400_000;
+
+export interface RetentionOptions {
   apply: boolean;
+  /** Controlled clock (ms since epoch) for tests and previews. */
   now?: number;
+  maxAgeMs?: number;
 }
 
-export interface GcFile {
+export interface RetentionRemoval {
   file: string;
+  kind: "bulk" | "legacy";
   bytes: number;
-  mtimeMs: number;
-  reason?: "age" | "size" | "stale-tmp";
 }
 
-export interface GcReport {
+export interface RetentionReport {
   root: string;
-  scanned: number;
-  bytes: number;
-  removed: GcFile[];
-  removedBytes: number;
-  keptBytes: number;
-  emptyBucketsRemoved: number;
+  now: number;
   applied: boolean;
+  bulkScanned: number;
+  legacyScanned: number;
+  /** Files actually unlinked (apply) or that would be unlinked (dry run). */
+  removals: RetentionRemoval[];
+  removedBytes: number;
+  /** Names at inspected levels that are neither recognized nor symlinks. */
+  unknownFiles: number;
+  /** Symlinks at inspected levels: left alone, counted separately, never followed. */
+  symlinks: number;
+  /** Uncertain or failed operations (skipped, not counted as removals). */
+  errors: number;
+}
+
+async function tryRemove(file: string, kind: "bulk" | "legacy"): Promise<RetentionRemoval | "symlink" | undefined> {
+  // Re-check type/identity immediately before unlink; symlinks are re-counted, never followed.
+  const st = await lstat(file).catch(() => undefined);
+  if (!st) return undefined;
+  if (st.isSymbolicLink()) return "symlink";
+  if (!st.isFile()) return undefined;
+  const ok = await unlink(file).then(() => true, () => false);
+  return ok ? { file, kind, bytes: st.size } : undefined;
 }
 
 /**
- * Sweep ONE artifact root (`<root>/<bucket>/<sha256>.<ext>`). Only exact artifact names in direct bucket
- * directories are considered; symlinks and anything else are never touched or followed.
+ * The `code-guard-retention` sweep. Recognized targets: regular bulk files directly under root
+ * and regular legacy `<bucket>/<64hex>.<ext>` files inside one-level buckets. Age strictly
+ * greater than 7x24h by mtime is removed (or listed, when apply=false). Symlinks and unknown
+ * names are left alone and counted; directories are never deleted; there is no size-pressure
+ * eviction and no content inspection.
  */
-export async function sweepRoot(root: string, opt: GcOptions): Promise<GcReport> {
-  const now = opt.now ?? Date.now();
-  const files: GcFile[] = [];
-  const buckets: string[] = [];
-  let top: string[] = [];
-  try {
-    top = await readdir(root);
-  } catch {
-    /* missing root: nothing to do */
+export async function sweepRetention(root: string, opts: RetentionOptions): Promise<RetentionReport> {
+  const now = opts.now ?? Date.now();
+  const maxAgeMs = opts.maxAgeMs ?? RETENTION_MAX_AGE_MS;
+  const report: RetentionReport = {
+    root,
+    now,
+    applied: opts.apply,
+    bulkScanned: 0,
+    legacyScanned: 0,
+    removals: [],
+    removedBytes: 0,
+    unknownFiles: 0,
+    symlinks: 0,
+    errors: 0,
+  };
+  const rootSt = await lstat(root).catch(() => undefined);
+  if (!rootSt) return report; // missing root: nothing to do
+  if (rootSt.isSymbolicLink() || !rootSt.isDirectory()) {
+    report.errors++; // never follow symlinks, including the root itself
+    return report;
   }
-  for (const b of top) {
-    const dir = path.join(root, b);
-    const st = await lstat(dir).catch(() => undefined);
-    if (!st || !st.isDirectory() || st.isSymbolicLink()) continue;
-    buckets.push(dir);
-    for (const name of await readdir(dir)) {
-      const isTmp = TMP_NAME.test(name);
-      if (!ARTIFACT_NAME.test(name) && !isTmp) continue;
-      const file = path.join(dir, name);
-      const fst = await lstat(file).catch(() => undefined);
-      if (!fst || !fst.isFile()) continue;
-      files.push({ file, bytes: fst.size, mtimeMs: fst.mtimeMs, ...(isTmp ? { reason: "stale-tmp" as const } : {}) });
+  const entries = await readdir(root).catch((): string[] => {
+    report.errors++;
+    return [];
+  });
+  const take = async (file: string, kind: "bulk" | "legacy"): Promise<void> => {
+    if (!opts.apply) {
+      const st = await lstat(file).catch(() => undefined);
+      if (st && st.isFile()) {
+        report.removals.push({ file, kind, bytes: st.size });
+        report.removedBytes += st.size;
+      } else report.errors++;
+      return;
     }
-  }
-  const grace = opt.graceHours * 3_600_000;
-  const old = (f: GcFile) => now - f.mtimeMs > grace;
-  const doomed = new Map<string, GcFile>();
-  for (const f of files) {
-    if (f.reason === "stale-tmp" && now - f.mtimeMs > 86_400_000) doomed.set(f.file, f);
-    else if (f.reason === "stale-tmp") continue;
-    else if (opt.maxAgeDays > 0 && now - f.mtimeMs > opt.maxAgeDays * 86_400_000 && old(f)) doomed.set(f.file, { ...f, reason: "age" });
-  }
-  const live = files.filter((f) => f.reason !== "stale-tmp" && !doomed.has(f.file));
-  let total = live.reduce((a, f) => a + f.bytes, 0);
-  if (opt.maxBytes > 0 && total > opt.maxBytes) {
-    for (const f of [...live].sort((a, b) => a.mtimeMs - b.mtimeMs || a.file.localeCompare(b.file))) {
-      if (total <= opt.maxBytes) break;
-      if (!old(f) || now - f.mtimeMs < (opt.pressureAgeDays ?? 0) * 86_400_000) continue;
-      doomed.set(f.file, { ...f, reason: "size" });
-      total -= f.bytes;
+    const removal = await tryRemove(file, kind);
+    if (removal === "symlink") {
+      report.symlinks++; // raced into a symlink between listing and removal: leave it
+    } else if (removal) {
+      report.removals.push(removal);
+      report.removedBytes += removal.bytes;
+    } else report.errors++;
+  };
+  for (const name of entries) {
+    const file = path.join(root, name);
+    const st = await lstat(file).catch(() => undefined);
+    if (!st) {
+      report.errors++;
+      continue;
     }
-  }
-  const removed = [...doomed.values()];
-  let emptyBucketsRemoved = 0;
-  if (opt.apply) {
-    for (const f of removed) await unlink(f.file).catch(() => {});
-    for (const dir of buckets) {
-      if ((await readdir(dir).catch(() => ["x"])).length === 0 && (await rmdir(dir).then(() => true, () => false))) emptyBucketsRemoved++;
+    if (st.isSymbolicLink()) {
+      report.symlinks++;
+      continue;
     }
+    if (st.isDirectory()) {
+      if (!BUCKET_NAME.test(name)) {
+        report.unknownFiles++;
+        continue;
+      }
+      const inner = await readdir(file).catch((): string[] => {
+        report.errors++;
+        return [];
+      });
+      for (const iname of inner) {
+        const ifile = path.join(file, iname);
+        const ist = await lstat(ifile).catch(() => undefined);
+        if (!ist) {
+          report.errors++;
+          continue;
+        }
+        if (ist.isSymbolicLink()) {
+          report.symlinks++;
+          continue;
+        }
+        if (!ist.isFile() || !LEGACY_FILE.test(iname)) {
+          report.unknownFiles++;
+          continue;
+        }
+        report.legacyScanned++;
+        if (now - ist.mtimeMs > maxAgeMs) await take(ifile, "legacy");
+      }
+      continue;
+    }
+    if (!BULK_NAME.test(name)) {
+      report.unknownFiles++;
+      continue;
+    }
+    report.bulkScanned++;
+    if (now - st.mtimeMs > maxAgeMs) await take(file, "bulk");
   }
-  const removedBytes = removed.reduce((a, f) => a + f.bytes, 0);
-  const bytes = files.reduce((a, f) => a + f.bytes, 0);
-  return { root, scanned: files.length, bytes, removed, removedBytes, keptBytes: bytes - removedBytes, emptyBucketsRemoved, applied: opt.apply };
+  return report;
 }
