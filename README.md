@@ -36,19 +36,30 @@ fails, OpenClaw writes its normal summary instead and nothing is lost.
 
 - OpenClaw 2026.11.3 or later.
 - Node 24 or later.
-- A configured model with the id the plugin calls. The id is fixed in code: `GUARD_MODEL` in
-  `src/summarize.ts`, currently `gatekeeper/chat`. To change it, edit that constant and rebuild
-  (`npm run build`); the build must be redone whenever it changes.
+- A model configured on your gateway for the plugin to call. The id is fixed in code:
+  `GUARD_MODEL` in `src/summarize.ts`. The value in the source, `gatekeeper/chat`, is an alias
+  from the author's own setup and will not exist on yours: before building, set that constant to
+  a `<provider>/<model>` id your gateway serves, then build (`npm run build`). Rebuild whenever
+  it changes, and use the same id in the `llm` policy (section 5).
 
 ## 4. Install
 
 1. Build: `npm run build`
 2. Install as an OpenClaw plugin: `openclaw plugins install --force --accept-capabilities <path-to-checkout>`
    (`--force` confirms a non-ClawHub source; `--accept-capabilities` grants the plugin's declared
-   capabilities. For a dev checkout whose `node_modules` is a symlink, install from a copy of the
+   capabilities without a prompt. Read "What the install grants" below before you pass it. For a
+   dev checkout whose `node_modules` is a symlink, install from a copy of the
    checkout without `node_modules` — the code safety scan enforces a dependency boundary.)
 3. Set the configuration in section 5 (plugin entry, `llm` policy, provider setting).
 4. First install: reload plugins (`openclaw plugins reload code-guard`) or restart the gateway. Upgrade: restart the gateway (see below).
+
+What the install grants. Once installed and configured as in section 5, the plugin:
+
+- calls a model through the host (`llm.complete`) with an explicit model override, limited to the
+  ids you list in `llm.allowedModels`; the reduced conversation is sent to that model (section 9);
+- writes files under `artifactRoot`, and deletes its own aged files there (section 7);
+- runs a background service, `code-guard-retention`, at startup and hourly;
+- replaces the host's compaction summary for every agent that uses the `code-guard` provider.
 
 Upgrading a running gateway from an older code-guard build needs a gateway restart.
 `openclaw plugins reload code-guard` is not enough on OpenClaw 2026.11.3: the running gateway
@@ -79,11 +90,11 @@ an unmigrated config fails registration with a config error until the keys are r
   Token cap requested from the guard model.
 - `plugins.entries.code-guard.llm.allowModelOverride` — boolean, required: `true`. The plugin
   always names its model explicitly; without this the host denies the call.
-- `plugins.entries.code-guard.llm.allowedModels` — string array, required: the model id, i.e.
-  `["gatekeeper/chat"]`. The only model the plugin may call.
+- `plugins.entries.code-guard.llm.allowedModels` — string array, required: the model id you set
+  in `GUARD_MODEL` (section 3), i.e. `["<provider>/<model>"]`. The only model the plugin may call.
 - `plugins.entries.code-guard.llm.allowedCompletionModels` — string array, optional lock. When
   set, the plugin can call no other model for completions; add it (with the same id,
-  `["gatekeeper/chat"]`) when you want completions locked to exactly that model. Omitting it
+  `["<provider>/<model>"]`) when you want completions locked to exactly that model. Omitting it
   leaves `allowedModels` as the only model restriction.
 - `agents.defaults.compaction.provider` — string. Set to `code-guard` to route compaction here.
 
@@ -93,7 +104,8 @@ Old configs containing keys this build removed (`mode`, `agents`, `artifactBase`
 those keys first, then install the new build and restart the gateway (section 4). A plugin reload
 is refused even after the keys are removed.
 
-Complete example (`openclaw.json` fragment):
+Complete example (`openclaw.json` fragment; replace `<provider>/<model>` with the id you set in
+`GUARD_MODEL`):
 
 ```json5
 {
@@ -108,7 +120,7 @@ Complete example (`openclaw.json` fragment):
         },
         "llm": {
           "allowModelOverride": true,
-          "allowedModels": ["gatekeeper/chat"]
+          "allowedModels": ["<provider>/<model>"]
         }
       }
     }
@@ -132,6 +144,11 @@ Complete example (`openclaw.json` fragment):
 - Contents: JSON — `{"version":1,"blocks":[{"info","bodyBase64","sha256"}, ...]}`. Bodies are
   base64 of the exact UTF-8 bytes; `info` is the exact fence info string, or
   `toolCall:<name>.<path>` for a tool-call argument.
+- Bulk files are sensitive. They hold raw code and raw tool-call arguments exactly as they
+  appeared in the session, so any secret that was in a code block or a tool call (a token in a
+  command, a key in a config file) is stored there unredacted until the sweep removes the file.
+  Treat the root like the session transcripts themselves: do not share, sync or back it up to a
+  place you would not put those.
 - Older builds also left legacy files named `s-<16 hex>/<64hex>.<ext>`. That exact bucket shape
   is the only one recognized today; folders with any other name under the root are never entered.
 
@@ -194,3 +211,16 @@ writes. The sweep's check-then-delete race is accepted under the same limit.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — emits `dist/`.
 - Dist hash: `find dist -type f | sort | xargs sha256sum | sha256sum`
+
+Two scripts are owner-only development tools. Neither is needed to install or run the plugin, and
+neither should be run on a machine or against data that is not yours:
+
+- `scripts/host-policy-proof.ts` checks the host's model-call policy against a real install. It
+  reads your live `openclaw.json` (`LIVE_CONFIG`), runs the secret-provider commands that config
+  names in order to resolve the model's API key in memory, and, unless `PROOF_LIVE=0`, makes a
+  real model call. `npm test` skips it unless `OPENCLAW_HOST_PROOF=1` is set. Read it before
+  running it.
+- `npm run corpus:real` (`scripts/extract-real.ts`) copies windows of your own agents' session
+  transcripts into `corpus/real/` for local measurement. That folder is gitignored and must stay
+  out of any commit. The scrubbing it applies is best-effort pattern matching, not a guarantee:
+  treat the output as private as the transcripts it came from.
