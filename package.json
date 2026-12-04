@@ -4,7 +4,7 @@
   "description": "OpenClaw compaction provider that moves fenced code and long tool-call arguments into per-compaction bulk files so summaries cannot corrupt code.",
   "type": "module",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=24"
   },
