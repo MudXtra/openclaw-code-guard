@@ -2,16 +2,16 @@
  * Read-only extraction of REAL agent transcript windows into the gitignored corpus/real/.
  *
  *  - Sources: ~/.openclaw/agents/<agent>/agent/openclaw-agent.sqlite (table transcript_events; rows are plain JSON
- *    or zstd). The SPEC names ~/AtlasVault/.openclaw/agents/*, which does not exist on this machine; override with
+ *    or zstd). Override the directory with
  *    CODE_GUARD_AGENTS_DIR. Databases are opened `mode=ro&immutable=1` (no -wal/-shm access, nothing is written).
- *  - Only engineering agents are read (forge, codebringer, merrick, sentinel, openclaw); personal/household agents
- *    (main, house, frank, monkey, ...) are never touched. Sessions active in the last 3 h are skipped.
+ *  - Only the agents you name are read: --agents a,b,c or CODE_GUARD_AGENTS=a,b,c (required; there is no default,
+ *    so no agent's transcripts are read by accident). Sessions active in the last 3 h are skipped.
  *  - Only LLM-visible fields are kept (role, content blocks, toolCallId, toolName). Thinking text, signatures,
  *    base64 images, provider metadata and timestamps are dropped.
  *  - Every kept string goes through scripts/scrub.ts; the result is scanned independently; a window with any
  *    remaining secret-like hit is NOT written. The run exits non-zero if the final re-scan of corpus/real finds anything.
  *
- * Usage: node scripts/extract-real.ts [--per-agent 4] [--max 18]
+ * Usage: node scripts/extract-real.ts --agents a,b,c [--per-agent 4] [--max 18]
  */
 import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync, readFileSync } from "node:fs";
 import os from "node:os";
@@ -25,8 +25,15 @@ import { scanForSecrets, scrubValue } from "./scrub.ts";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(REPO, "corpus/real");
 const AGENTS_DIR = process.env["CODE_GUARD_AGENTS_DIR"] ?? path.join(os.homedir(), ".openclaw/agents");
-const AGENTS = ["forge", "codebringer", "merrick", "sentinel", "openclaw"];
 const args = process.argv.slice(2);
+const AGENTS = (args.includes("--agents") ? (args[args.indexOf("--agents") + 1] ?? "") : (process.env["CODE_GUARD_AGENTS"] ?? ""))
+  .split(",")
+  .map((a) => a.trim())
+  .filter((a) => /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a));
+if (AGENTS.length === 0) {
+  console.error("extract-real: name the agents to read with --agents a,b,c or CODE_GUARD_AGENTS=a,b,c");
+  process.exit(2);
+}
 const argNum = (flag: string, d: number) => {
   const i = args.indexOf(flag);
   return i >= 0 ? Number(args[i + 1]) : d;
@@ -222,7 +229,7 @@ function main() {
 
   let written = 0;
   let rejected = 0;
-  const username = process.env["USER"] ?? "versile";
+  const username = process.env["USER"] ?? os.userInfo().username;
   const perAgent = new Map<string, number>();
   for (const w of chosen) {
     if (written >= MAX_TOTAL) break;

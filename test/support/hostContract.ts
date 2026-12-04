@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { resolveOpenclawDir } from "../../scripts/openclaw-dir.ts";
 
-export const OC = process.env["OPENCLAW_DIR"] ?? "/home/versile/.npm-global/lib/node_modules/openclaw";
+export const OC = resolveOpenclawDir();
 
 export function distSource(needle: string): string | undefined {
   const dist = path.join(OC, "dist");

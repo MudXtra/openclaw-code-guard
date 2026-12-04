@@ -88,7 +88,7 @@ describe("artifactRoot validation (refuses relative, /, HOME and ancestors of ~/
   });
 
   it("a root reached through a symlinked parent that resolves to HOME is refused with a planted file left in place", async () => {
-    // Sentinel LOW L2 residual / Merrick finding 4: `/tmp/x/hlink` -> parent of fakeHome makes
+    // Review residual: `/tmp/x/hlink` -> parent of fakeHome makes
     // `/tmp/x/hlink/<user>` a different lexical path from HOME that resolveRoot accepts, but its
     // real path is HOME. The sweep must refuse it (one error) and remove nothing.
     const linkDir = mkdtempSync(path.join(os.tmpdir(), "code-guard-link-"));

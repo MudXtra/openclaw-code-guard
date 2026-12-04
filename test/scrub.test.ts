@@ -42,8 +42,8 @@ describe("scrubber", () => {
     assert.equal(scrubText("10.9.8.7 / 10.9.8.7"), scrubText("10.9.8.7").repeat(1) + " / " + scrubText("10.9.8.7"));
   });
   it("rewrites private paths and the local username; URL credentials", () => {
-    const out = scrubText("cd /home/alice/work && ls ~/AtlasVault/Routes /Users/bob/x; USER=versile https://u:pw1234@host.example/x", { username: "versile" });
-    assert.ok(!/alice|bob|versile|AtlasVault|pw1234/.test(out), out);
+    const out = scrubText("cd /home/alice/work && ls ~/ExampleVault/Notes /Users/bob/x; USER=carol https://u:pw1234@host.example/x", { username: "carol", privateNames: ["ExampleVault"] });
+    assert.ok(!/alice|bob|carol|ExampleVault|pw1234/.test(out), out);
     assert.match(out, /\/home\/user\/work/);
   });
   it("replaces long hex with same-length hex (shape preserved) and entropy tokens", () => {
@@ -78,8 +78,9 @@ describe("secret scan", () => {
     assert.ok(scanForSecrets("password=abcdef123").length > 0);
   });
   it("is clean on scrubbed text", () => {
-    const dirty = Object.values(FAKE).join("\n") + "\nbob@corp.example.org 10.20.30.40 512-555-0147 /home/alice/x password=abcdef123 AtlasVault";
-    assert.deepEqual(scanForSecrets(scrubText(dirty, { username: "versile" }), { username: "versile" }), []);
+    const opts = { username: "carol", privateNames: ["ExampleVault"] };
+    const dirty = Object.values(FAKE).join("\n") + "\nbob@corp.example.org 10.20.30.40 512-555-0147 /home/alice/x password=abcdef123 ExampleVault";
+    assert.deepEqual(scanForSecrets(scrubText(dirty, opts), opts), []);
   });
   it("shannon entropy sanity", () => {
     assert.ok(shannon("aaaaaaaa") < 0.1);

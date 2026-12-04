@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Option-2 host policy proof (route axium-20261202-cg-opt2-policy-proof).
+ * Option-2 host policy proof.
  *
  * Proves, by executing the installed host's own code (not a reimplementation), that the
  * code-guard compaction provider can call api.runtime.llm.complete with the model override
@@ -21,7 +21,7 @@
  *     runtime config snapshot at call time (swapping the snapshot changes behavior with no re-registration).
  *
  * Env:
- *   OPENCLAW_DIR   installed openclaw root (default /home/versile/.npm-global/lib/node_modules/openclaw)
+ *   OPENCLAW_DIR   installed openclaw root (default: `<npm root -g>/openclaw`)
  *   LIVE_CONFIG    config to borrow agents/models/secrets/gateway from (default ~/.openclaw/openclaw.json)
  *   PROOF_LIVE=0   skip live completion probes (negative policy checks and reload plan still run)
  *
@@ -32,12 +32,13 @@
 
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveOpenclawDir } from "./openclaw-dir.ts";
 
-const OC = process.env.OPENCLAW_DIR ?? "/home/versile/.npm-global/lib/node_modules/openclaw";
-const LIVE_CONFIG = process.env.LIVE_CONFIG ?? path.join(process.env.HOME ?? "/home/versile", ".openclaw/openclaw.json");
+const OC = resolveOpenclawDir();
+const LIVE_CONFIG = process.env.LIVE_CONFIG ?? path.join(homedir(), ".openclaw/openclaw.json");
 const REPO = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const LIVE = process.env.PROOF_LIVE !== "0";
 const MODEL = "gatekeeper/chat";

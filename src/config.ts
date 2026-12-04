@@ -19,7 +19,7 @@ export const CONFIG_SCHEMA = {
 /**
  * Keys removed by the option-2 build contract. Their presence in an existing config must fail
  * validation until an approved migration removes them — schema validation failures are never
- * silently ignored. `llmModel` was added by 4b4d3c1 and is removed again here: the spec fixes the
+ * silently ignored. `llmModel` was added by 3c9be50 and is removed again here: the spec fixes the
  * model at gatekeeper/chat, so it is not configurable.
  */
 export const REMOVED_KEYS: readonly string[] = [

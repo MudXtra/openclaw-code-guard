@@ -220,7 +220,8 @@ neither should be run on a machine or against data that is not yours:
   names in order to resolve the model's API key in memory, and, unless `PROOF_LIVE=0`, makes a
   real model call. `npm test` skips it unless `OPENCLAW_HOST_PROOF=1` is set. Read it before
   running it.
-- `npm run corpus:real` (`scripts/extract-real.ts`) copies windows of your own agents' session
-  transcripts into `corpus/real/` for local measurement. That folder is gitignored and must stay
+- `npm run corpus:real -- --agents a,b,c` (`scripts/extract-real.ts`) copies windows of the named
+  agents' session transcripts into `corpus/real/` for local measurement. It reads no agent you do
+  not name. Set `CODE_GUARD_PRIVATE_NAMES` (comma-separated) to scrub extra private names. That folder is gitignored and must stay
   out of any commit. The scrubbing it applies is best-effort pattern matching, not a guarantee:
   treat the output as private as the transcripts it came from.

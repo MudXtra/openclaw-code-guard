@@ -9,7 +9,8 @@
  *   5. e-mail addresses                                -> redacted@example.com
  *   6. IPv4 (except 127.0.0.1 / 0.0.0.0) / IPv6        -> 203.0.113.N (doc range, stable per address) / 2001:db8::N
  *   7. phone numbers (NANP + E.164)                    -> 555-0100
- *   8. private paths / identities: /home/<u>, /Users/<u>, the local username, AtlasVault -> user / Vault
+ *   8. private paths / identities: /home/<u>, /Users/<u>, the local username -> user; any extra private names
+ *      (opts.privateNames, default: comma-separated CODE_GUARD_PRIVATE_NAMES) -> <REDACTED:name>
  *   9. long hex strings (>= 32 chars: hashes, keys)    -> same-length hex derived from the original (shape kept)
  *  10. long high-entropy tokens (>= 20 chars, letters+digits, Shannon >= 3.9, not a lowercase slug/path/hex) -> <REDACTED:entropy>
  *
@@ -17,6 +18,31 @@
  * It is a heuristic, not a proof: see REPORT.md "Real corpus" for the stated limits.
  */
 import { createHash } from "node:crypto";
+import os from "node:os";
+
+export interface ScrubOptions {
+  /** Local account name to rewrite. Default: $USER, else the OS account name. */
+  username?: string;
+  /** Extra private names (vault, host, project names ...) to remove. Default: CODE_GUARD_PRIVATE_NAMES, comma-separated. */
+  privateNames?: string[];
+}
+
+function localUsername(): string {
+  const fromEnv = process.env["USER"];
+  if (fromEnv) return fromEnv;
+  try {
+    return os.userInfo().username;
+  } catch {
+    return "";
+  }
+}
+
+function privateNamesOf(opts: ScrubOptions): string[] {
+  const names = opts.privateNames ?? (process.env["CODE_GUARD_PRIVATE_NAMES"] ?? "").split(",");
+  return names.map((n) => n.trim()).filter((n) => n.length > 0);
+}
+
+const literal = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
 
 const TOKEN_PATTERNS: [string, RegExp][] = [
   ["pem", /-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE|PGP PRIVATE KEY BLOCK)-----[\s\S]*?(?:-----END [A-Z ]*-----|$)/g],
@@ -83,8 +109,8 @@ export function looksRandom(tok: string, minLen: number, minEntropy: number): bo
   return shannon(tok) >= minEntropy;
 }
 
-export function scrubText(input: string, opts: { username?: string } = {}): string {
-  const user = opts.username ?? process.env["USER"] ?? "versile";
+export function scrubText(input: string, opts: ScrubOptions = {}): string {
+  const user = opts.username ?? localUsername();
   let s = input;
   for (const [kind, re] of TOKEN_PATTERNS) s = s.replace(re, `<REDACTED:${kind}>`);
   s = s.replace(URL_CRED, "$1<REDACTED:cred>@");
@@ -95,7 +121,7 @@ export function scrubText(input: string, opts: { username?: string } = {}): stri
   s = s.replace(PHONE, "555-0100");
   s = s.replace(/\/home\/[A-Za-z0-9_.-]+/g, "/home/user").replace(/\/Users\/[A-Za-z0-9_.-]+/g, "/Users/user");
   if (user) s = s.replace(new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => (m[0] === m[0]!.toUpperCase() ? "User" : "user"));
-  s = s.replace(/atlasvault/gi, (m) => (m === m.toUpperCase() ? "VAULT" : m === m.toLowerCase() ? "vault" : "Vault"));
+  for (const name of privateNamesOf(opts)) s = s.replace(literal(name), "<REDACTED:name>");
   s = s.replace(HEX_LONG, (h) => fakeHex(h));
   s = s.replace(ENTROPY_TOKEN, (t) => (looksRandom(t, 20, 3.9) ? "<REDACTED:entropy>" : t));
   return s;
@@ -107,8 +133,8 @@ export interface ScanHit {
 }
 
 /** Independent, broader pass. Returns every secret-like hit left in already-scrubbed text. */
-export function scanForSecrets(text: string, opts: { username?: string } = {}): ScanHit[] {
-  const user = opts.username ?? process.env["USER"] ?? "versile";
+export function scanForSecrets(text: string, opts: ScrubOptions = {}): ScanHit[] {
+  const user = opts.username ?? localUsername();
   const hits: ScanHit[] = [];
   const t = text.replace(MARK, "REDACTED");
   const add = (kind: string, re: RegExp, filter: (m: string) => boolean = () => true) => {
@@ -123,7 +149,7 @@ export function scanForSecrets(text: string, opts: { username?: string } = {}): 
   add("phone", PHONE, (m) => m !== "555-0100");
   add("private-path", /\/home\/(?!user\b)[A-Za-z0-9_.-]+|\/Users\/(?!user\b)[A-Za-z0-9_.-]+/g);
   if (user) add("username", new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"));
-  add("atlasvault", /AtlasVault/gi);
+  for (const name of privateNamesOf(opts)) add("private-name", literal(name));
   // hex that survived (fakeHex output is accepted: it is derived, not original) -> only flag if matches an original shape we cannot tell apart,
   // so the scan instead flags *non-hex* high-entropy tokens and very long base64 runs.
   add("high-entropy", /[A-Za-z0-9+/_=-]{20,}/g, (m) => looksRandom(m, 20, 3.9));

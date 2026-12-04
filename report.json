@@ -15,7 +15,7 @@
   "allAcceptanceOk": true,
   "metrics": {
     "contract": "option 2 (bulk directory): one code-guard-<32hex>.json per compaction, first line names it, single gatekeeper/chat call",
-    "specCommit": "1491b9a",
+    "specCommit": "3f4354a",
     "corpus": {
       "transcripts": 27,
       "synthetic": 27,

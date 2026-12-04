@@ -99,7 +99,7 @@ function hostNormalizeLegacySplitTurnSummary(): ((s: string | undefined) => stri
 }
 
 describe("previousSummary in the real host shape (item A)", { skip: hasDist ? false : "openclaw dist not found" }, () => {
-  it("mirror parity: normalizeLegacySplitTurnSummary matches the host's real function (Merrick nit)", () => {
+  it("mirror parity: normalizeLegacySplitTurnSummary matches the host's real function (review nit)", () => {
     const host = hostNormalizeLegacySplitTurnSummary();
     if (!host) return; // dist present but layout changed: same graceful skip as realCap()
     const fixtures: (string | undefined)[] = [

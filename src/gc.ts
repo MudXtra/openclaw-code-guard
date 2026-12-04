@@ -53,7 +53,7 @@ export interface RetentionReport {
  * the real `~/.openclaw` (falling back to its lexical path when it does not exist). resolveRoot
  * checks the lexical path.resolve() result, so a root reached through a symlinked parent
  * (e.g. /tmp/x/hlink -> parent of HOME, artifactRoot "/tmp/x/hlink/<user>") is accepted there
- * while its real path is HOME; this catches that residual (Sentinel LOW L2 / Merrick finding 4).
+ * while its real path is HOME; this catches that residual (found in security review and cross-review).
  */
 async function realPathRefused(real: string): Promise<boolean> {
   const home = process.env["HOME"] ?? "";
@@ -116,7 +116,7 @@ export async function sweepRetention(root: string, opts: RetentionOptions): Prom
     report.errors++; // never follow symlinks, including the root itself
     return report;
   }
-  // Sentinel LOW L2 residual / Merrick finding 4: the checks in resolveRoot are lexical, so a
+  // Review residual: the checks in resolveRoot are lexical, so a
   // root reached through a symlinked parent can resolve to HOME or `/`. Re-run the same refusal
   // checks on the real path; if refused, count an error and remove nothing.
   const real = await realpath(absRoot).catch((): string | undefined => undefined);
